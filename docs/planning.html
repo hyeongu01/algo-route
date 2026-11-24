@@ -214,7 +214,7 @@
 <div class="wrap">
   <nav class="toc" aria-label="목차">
     <div class="brand">algo-route</div>
-    <div class="updated">마지막 갱신 2026-11-20</div>
+    <div class="updated">마지막 갱신 2026-11-24</div>
     <ul>
       <li><a href="#overview">개요</a></li>
       <li><a href="#stack">기술 스택</a></li>
@@ -237,7 +237,7 @@
 
     <section id="overview">
       <h2>개요</h2>
-      <p class="sub">프론트는 Next.js(이 레포), 백엔드는 Java Spring Boot(새 레포)로 나눠 만든다.</p>
+      <p class="sub">프론트는 Next.js(이 레포), 백엔드는 TypeScript NestJS(새 레포)로 나눠 만든다.</p>
       <div class="tablewrap">
         <table>
           <tr><th>항목</th><th>내용</th></tr>
@@ -253,40 +253,53 @@
 
     <section id="stack">
       <h2>기술 스택</h2>
-      <p class="sub">개발자는 NestJS 1년차이고 Prisma, MySQL, Redis에 익숙하다. 이번엔 Spring 생태계 학습이 목적에 포함된다.</p>
+      <p class="sub">개발자가 익숙한 TypeScript, NestJS, Prisma, MySQL, Redis로 빠르게 만들어 서비스를 먼저 검증한다. Java Spring Boot 이식은 필요해지면 판단하는 선택지로 남겨 둔다.</p>
       <div class="tablewrap">
         <table>
           <tr><th>영역</th><th>선택</th><th>상태</th></tr>
-          <tr><td>백엔드</td><td>Java 21, Spring Boot 3.x, Spring Web, Validation, Security</td><td><span class="chip ok">확정</span></td></tr>
-          <tr><td>ORM</td><td>JPA(Hibernate), Spring Data JPA, QueryDSL</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>백엔드</td><td>TypeScript, NestJS</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>ORM</td><td>Prisma ORM 7.8 (MySQL은 드라이버 어댑터 사용, 설정은 <code>prisma.config.ts</code>. 세팅 시 공식 문서 확인)</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>RDB</td><td>MySQL 8</td><td><span class="chip ok">확정</span></td></tr>
-          <tr><td>캐시, 세션, 랭킹</td><td>Redis</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>캐시, 세션, 랭킹, 작업 큐</td><td>Redis</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>입력 검증</td><td><code>class-validator</code>, <code>class-transformer</code>. 전역 <code>ValidationPipe</code>에 <code>whitelist</code>, <code>forbidNonWhitelisted</code>, <code>transform</code> 적용</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>API 문서</td><td><code>@nestjs/swagger</code>. 프론트는 생성된 OpenAPI 스펙에서 <code>openapi-typescript</code>로 타입 생성</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>배포</td><td>Docker (멀티 스테이지 Dockerfile, 이미지로 배포)</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>프론트</td><td>Next.js 16 (React 19), Cache Components 사용</td><td><span class="chip ok">확정</span></td></tr>
-          <tr><td>마이그레이션</td><td>Flyway (SQL 파일 방식, Prisma Migrate에 가장 가까움)</td><td><span class="chip warn">제안</span></td></tr>
-          <tr><td>API 문서</td><td>springdoc-openapi, 프론트는 <code>openapi-typescript</code>로 타입 생성</td><td><span class="chip warn">제안</span></td></tr>
-          <tr><td>빌드, 테스트</td><td>Gradle(Kotlin DSL), JUnit 5, Testcontainers(MySQL, Redis)</td><td><span class="chip warn">제안</span></td></tr>
-          <tr><td>패키지 구조</td><td>도메인별 (<code>user</code>, <code>problem</code>, <code>record</code>, <code>recommend</code>…)</td><td><span class="chip warn">제안</span></td></tr>
+          <tr><td>마이그레이션</td><td>Prisma Migrate. 생성된 SQL 마이그레이션 파일을 커밋하고, <code>db push</code>는 운영 스키마에 쓰지 않는다</td><td><span class="chip warn">제안</span></td></tr>
+          <tr><td>세션, 소셜 로그인</td><td><code>express-session</code> + <code>connect-redis</code>, Passport(<code>passport-google-oauth20</code>)</td><td><span class="chip warn">제안</span></td></tr>
+          <tr><td>비동기 작업(AI 평가)</td><td>BullMQ (<code>@nestjs/bullmq</code>, Redis 기반)</td><td><span class="chip warn">제안</span></td></tr>
+          <tr><td>테스트</td><td>Jest, Testcontainers(MySQL, Redis)</td><td><span class="chip warn">제안</span></td></tr>
+          <tr><td>모듈 구조</td><td>도메인별 NestJS 모듈 (<code>user</code>, <code>problem</code>, <code>record</code>, <code>recommend</code>…)</td><td><span class="chip warn">제안</span></td></tr>
           <tr><td>로컬 개발 환경</td><td>Docker Compose (MySQL, Redis)</td><td><span class="chip warn">제안</span></td></tr>
         </table>
       </div>
-      <h3>JPA 사용 시 주의</h3>
+      <h3>Prisma, NestJS 사용 시 원칙</h3>
       <ul class="plain">
-        <li>Prisma와 달리 연관관계에 접근하면 몰래 쿼리가 나간다. N+1 문제는 <code>fetch join</code>, <code>@EntityGraph</code>로 다룬다.</li>
-        <li><code>ddl-auto</code>는 개발 초기에만 쓰고, 이후에는 Flyway로 스키마를 고정한다.</li>
+        <li>컨트롤러는 요청 검증과 응답 변환만 하고, 추천, 맵기 계산, AI 평가 같은 비즈니스 로직은 서비스 계층에 둔다. Prisma 호출은 서비스나 리포지토리 계층에 모은다.</li>
+        <li>요청과 응답 DTO에는 <code>class-validator</code> 데코레이터와 <code>@nestjs/swagger</code> 데코레이터를 함께 붙여, 코드가 곧 API 명세가 되게 한다.</li>
+        <li>연관 데이터는 <code>include</code>, <code>select</code>로 필요한 만큼만 가져오고, 반복문 안에서 쿼리를 날리지 않는다.</li>
+      </ul>
+      <h3>추후 Spring Boot 이식을 위한 원칙</h3>
+      <p class="sub">이식은 약속이 아니라 선택지다. 서비스가 잘 돌아가면 NestJS로 계속 가도 된다. 다만 갈아탈 때 비용이 작도록 아래를 지킨다.</p>
+      <ul class="plain">
+        <li><b>API 계약이 기준</b>: Swagger가 내보내는 OpenAPI 스펙이 프론트와 백엔드의 계약이다. 이식 후에도 같은 스펙을 구현하고 프론트가 그대로 동작하면 끝난 것이다.</li>
+        <li><b>스키마는 SQL 파일로 고정</b>: Prisma Migrate가 만든 SQL 마이그레이션 파일을 커밋한다. Spring에서는 같은 SQL을 Flyway로 그대로 쓸 수 있다.</li>
+        <li><b>인증은 Spring과 호환되는 방식</b>: Redis 세션 + HttpOnly 쿠키 방식을 유지한다. 이식해도 로그인 방식이 바뀌지 않는다.</li>
+        <li><b>도메인 규칙은 문서로 남김</b>: 추천 알고리즘, 맵기 계산, AI 평가 프롬프트와 JSON 스키마를 코드 밖에서도 읽을 수 있게 정리한다.</li>
       </ul>
     </section>
 
     <section id="architecture">
       <h2>아키텍처</h2>
-      <p class="sub">프론트와 백엔드는 레포를 분리한다. 브라우저는 Next 한 곳만 호출하고, Next가 <code>/api/**</code>를 Spring으로 넘긴다(rewrites).</p>
+      <p class="sub">프론트와 백엔드는 레포를 분리한다. 브라우저는 Next 한 곳만 호출하고, Next가 <code>/api/**</code>를 NestJS로 넘긴다(rewrites).</p>
       <div class="diagram">
 <pre class="mermaid">
 flowchart LR
   B["브라우저"] -->|"페이지, /api/**"| N["Next.js 16"]
-  N -->|"rewrites /api/**"| S["Spring Boot"]
+  N -->|"rewrites /api/**"| S["NestJS (Docker)"]
   N -.->|"서버 컴포넌트 공개 API 호출"| S
-  S --> M[("MySQL 8")]
-  S --> R[("Redis: 세션, 캐시, 랭킹")]
+  S -->|"Prisma"| M[("MySQL 8")]
+  S --> R[("Redis: 세션, 캐시, 랭킹, 작업 큐")]
   S -->|"비동기 평가 요청"| A["Anthropic API"]
   C["관리자, 크롤러"] --> S
 </pre>
@@ -294,8 +307,8 @@ flowchart LR
       <h3>같은 오리진 프록시를 쓰는 이유</h3>
       <ul class="plain">
         <li>CORS 설정이 필요 없고, 세션 쿠키가 항상 first-party라 <code>SameSite</code> 문제가 생기지 않는다.</li>
-        <li>서버 컴포넌트에서 인증이 필요한 API를 부를 때는 <code>cookies()</code>로 읽은 세션 쿠키를 <code>Cookie</code> 헤더에 실어 Spring에 전달한다.</li>
-        <li>Next의 <code>proxy.ts</code>(구 middleware)는 UX용 리다이렉트에만 쓴다. 실제 인가는 Spring이 한다.</li>
+        <li>서버 컴포넌트에서 인증이 필요한 API를 부를 때는 <code>cookies()</code>로 읽은 세션 쿠키를 <code>Cookie</code> 헤더에 실어 NestJS에 전달한다.</li>
+        <li>Next의 <code>proxy.ts</code>(구 middleware)는 UX용 리다이렉트에만 쓴다. 실제 인가는 NestJS의 Guard가 한다.</li>
       </ul>
       <h3>API 구분</h3>
       <ul class="plain">
@@ -330,11 +343,11 @@ flowchart LR
       <div class="tablewrap">
         <table>
           <tr><th>항목</th><th>내용</th><th>상태</th></tr>
-          <tr><td>방식</td><td>Spring Session + Redis, HttpOnly 쿠키(<code>SameSite=Lax</code>)</td><td><span class="chip ok">확정</span></td></tr>
-          <tr><td>1차 소셜 로그인</td><td>Google (Spring Security OAuth2 Client)</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>방식</td><td>Redis 세션 저장소(<code>express-session</code> + <code>connect-redis</code>), HttpOnly 쿠키(<code>SameSite=Lax</code>)</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>1차 소셜 로그인</td><td>Google (Passport <code>passport-google-oauth20</code>)</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>2차 소셜 로그인</td><td>GitHub. <code>user_auth_provider</code> 테이블에 행만 추가하면 되도록 설계</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>이메일/비밀번호 가입</td><td>프론트에 <code>LoginForm</code>, <code>SignupForm</code>이 이미 있음. 유지하면 <code>password_hash</code> 필요</td><td><span class="chip open">미정</span></td></tr>
-          <tr><td>인가</td><td>Spring Security가 책임. <code>proxy.ts</code>는 UX 가드용</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>인가</td><td>NestJS Guard(인증, <code>ADMIN</code> 역할)가 책임. <code>proxy.ts</code>는 UX 가드용</td><td><span class="chip ok">확정</span></td></tr>
         </table>
       </div>
     </section>
@@ -346,7 +359,7 @@ flowchart LR
 <pre class="mermaid">
 sequenceDiagram
   participant U as 사용자
-  participant API as Spring Boot
+  participant API as NestJS
   participant DB as MySQL
   participant W as 평가 작업
   participant AI as Anthropic API
@@ -369,7 +382,7 @@ sequenceDiagram
 }</pre>
       <h3>설계 원칙</h3>
       <ul class="plain">
-        <li>평가는 <code>PENDING → DONE | FAILED</code> 상태를 가진다. 처음엔 Spring <code>@Async</code> 또는 DB 테이블 기반 작업 큐로 충분하고, Kafka는 쓰지 않는다.</li>
+        <li>평가는 <code>PENDING → DONE | FAILED</code> 상태를 가진다. 작업 큐는 Redis 기반 BullMQ를 쓰고, 실패 시 재시도 횟수와 백오프를 설정한다. Kafka는 쓰지 않는다.</li>
         <li>유저별 일일 평가 횟수를 Redis 카운터로 제한한다. 비용 폭주를 막는 장치다.</li>
         <li>사용자가 낸 코드와 메모에는 프롬프트 인젝션이 섞일 수 있다. 출력은 JSON 스키마로 강제하고 검증한다.</li>
         <li>AI가 틀릴 수 있어서 <b>사용자의 <code>status</code>와 AI의 <code>is_correct</code>를 둘 다 저장</b>한다. 맵기와 통계에는 <code>status</code>를 우선 쓰고, <code>is_correct = false</code>면 화면에 경고만 보여주는 안을 제안한다.</li>
@@ -442,7 +455,7 @@ erDiagram
           <div><dt>password_hash</dt><dd>NULL 허용 (이메일 가입 유지 여부에 따라)</dd></div>
           <div><dt>role</dt><dd>USER / ADMIN</dd></div>
           <div><dt>initial_spice</dt><dd>DECIMAL(2,1) NULL, 온보딩으로 추정한 초기 맵기</dd></div>
-          <div><dt>created_at, updated_at</dt><dd>JPA Auditing</dd></div>
+          <div><dt>created_at, updated_at</dt><dd>Prisma <code>@default(now())</code>, <code>@updatedAt</code></dd></div>
         </dl></div>
         <div class="tcard"><h4>user_auth_provider<span>소셜 로그인 연결</span></h4><dl>
           <div><dt>user_id</dt><dd>FK</dd></div>
@@ -533,7 +546,7 @@ erDiagram
           </ul>
         </div>
       </div>
-      <div class="note"><p>맵기와 추천 계산(<code>recommend.ts</code>, <code>initial-spice.ts</code>, <code>analysis.ts</code>)은 서버로 옮기는 것을 권장한다. 그렇게 해야 서버가 신뢰의 원천이 되고 백엔드의 핵심 학습 대상이 된다.</p></div>
+      <div class="note"><p>맵기와 추천 계산(<code>recommend.ts</code>, <code>initial-spice.ts</code>, <code>analysis.ts</code>)은 서버로 옮기는 것을 권장한다. 그렇게 해야 서버가 신뢰의 원천이 된다. 이 로직은 Spring 이식 시에도 그대로 옮길 대상이라 서비스 계층에 순수 함수에 가깝게 둔다.</p></div>
     </section>
 
     <section id="decisions">
@@ -543,7 +556,8 @@ erDiagram
         <table>
           <tr><th>주제</th><th>내용</th><th>상태</th></tr>
           <tr><td>프론트/백엔드 분리</td><td>레포 분리, Next rewrites로 같은 오리진</td><td><span class="chip warn">제안</span></td></tr>
-          <tr><td>기술 스택</td><td>JPA + Spring Data JPA + QueryDSL, MySQL 8, Redis</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>기술 스택</td><td>TypeScript, NestJS, Prisma ORM 7.8, MySQL 8, Redis, <code>@nestjs/swagger</code>, <code>class-validator</code>, Docker 배포</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>백엔드 언어 전환</td><td>Spring을 모르는 상태라 NestJS로 먼저 출시하고 검증. Spring Boot 이식은 필요해지면 판단하며, 이식 원칙(OpenAPI 계약, SQL 마이그레이션, Redis 세션)은 지킨다</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>문제 데이터</td><td>링크 첨부, 관리자/크롤러가 자체 DB에 저장</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>채점</td><td>직접 채점 없음. 사용자 선언 후 AI 평가</td><td><span class="chip ok">확정</span></td></tr>
           <tr><td>AI 평가 항목</td><td>정답 여부, 시간복잡도, 코드 품질 코멘트, 개선사항(있을 때)</td><td><span class="chip ok">확정</span></td></tr>
@@ -553,10 +567,11 @@ erDiagram
           <tr><td><code>status</code>와 <code>is_correct</code> 불일치 정책</td><td>둘 다 저장, 맵기에는 <code>status</code> 우선, 불일치 시 경고 표시</td><td><span class="chip warn">제안</span></td></tr>
           <tr><td>이메일/비밀번호 가입 유지</td><td>유지하면 <code>password_hash</code> 필요, 구글 전용이면 폼 단순화</td><td><span class="chip open">미정</span></td></tr>
           <tr><td>공간복잡도 평가</td><td>필요하면 <code>space_complexity</code> 컬럼 추가</td><td><span class="chip open">미정</span></td></tr>
-          <tr><td>AI 호출 방식</td><td>Spring AI 라이브러리 또는 <code>RestClient</code> 직접 호출, 사용 모델</td><td><span class="chip open">미정</span></td></tr>
+          <tr><td>AI 호출 방식</td><td>Anthropic TypeScript SDK 직접 호출 예정. 사용 모델은 미정</td><td><span class="chip open">미정</span></td></tr>
           <tr><td>일일 평가 횟수 제한</td><td>유저당 하루 몇 회</td><td><span class="chip open">미정</span></td></tr>
-          <tr><td>크롤러 위치</td><td>Spring 스케줄러 또는 별도 프로세스 (3차에 결정)</td><td><span class="chip open">미정</span></td></tr>
-          <tr><td>배포 환경</td><td>프론트를 Vercel에 올릴지 직접 서버인지에 따라 프록시 구조가 달라질 수 있음</td><td><span class="chip open">미정</span></td></tr>
+          <tr><td>크롤러 위치</td><td>NestJS 스케줄러(<code>@nestjs/schedule</code>) 또는 별도 프로세스(별도 Docker 컨테이너) (3차에 결정)</td><td><span class="chip open">미정</span></td></tr>
+          <tr><td>배포 방식</td><td>백엔드는 Docker 이미지로 배포 (확정)</td><td><span class="chip ok">확정</span></td></tr>
+          <tr><td>배포 환경</td><td>Docker를 돌릴 서버(VPS, 클라우드 등)와 프론트 호스팅(Vercel 또는 직접 서버)은 미정. 프론트 위치에 따라 프록시 구조가 달라질 수 있음</td><td><span class="chip open">미정</span></td></tr>
           <tr><td>백엔드 레포</td><td>이름과 위치</td><td><span class="chip open">미정</span></td></tr>
         </table>
       </div>
@@ -566,8 +581,8 @@ erDiagram
       <h2>다음 단계</h2>
       <p class="sub">API 명세를 먼저 잡는 것을 추천한다. 계약이 정해지면 프론트와 백엔드를 병렬로 진행할 수 있다.</p>
       <ul class="plain">
-        <li><b>B. OpenAPI 초안 작성</b>: 인증, 문제, 풀이 기록, 평가 조회, 추천 엔드포인트. 이후 프론트의 목 데이터를 이 명세 기준으로 교체한다.</li>
-        <li><b>A. Flyway <code>V1__init.sql</code>과 JPA 엔티티 초안</b>: 백엔드 레포가 생긴 뒤 진행한다.</li>
+        <li><b>B. API 명세 초안 작성</b>: 인증, 문제, 풀이 기록, 평가 조회, 추천 엔드포인트를 DTO와 <code>@nestjs/swagger</code>로 정의한다. 이후 프론트의 목 데이터를 이 명세 기준으로 교체한다.</li>
+        <li><b>A. <code>schema.prisma</code>와 초기 마이그레이션</b>: 백엔드 레포가 생긴 뒤 진행한다. 레포 생성 시 Dockerfile과 Docker Compose(MySQL, Redis)도 함께 잡는다.</li>
         <li>그 전에 위 <b>미정</b> 항목 중 이메일 가입 유지 여부와 <code>status</code> 불일치 정책을 정하면 명세에 바로 반영할 수 있다.</li>
       </ul>
     </section>

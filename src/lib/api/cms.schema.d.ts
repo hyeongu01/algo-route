@@ -142,6 +142,27 @@ export interface paths {
         patch: operations["CmsTagsController_update"];
         trace?: never;
     };
+    "/cms/v1/problems/spice-audit": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 체감 맵기 감사
+         * @description 문제마다 사용자 투표(덜 매웠다·적당·더 매웠다)를 모아 맵기 조정을 제안한다. 투표가 없는 문제도 insufficient 로 나온다.
+         *     정렬: 조정이 필요한 것(raise, lower) → ok → insufficient, 그 안에서 |skew| 큰 순.
+         */
+        get: operations["SpiceAuditController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cms/v1/problems": {
         parameters: {
             query?: never;
@@ -209,12 +230,12 @@ export interface components {
              */
             code?: string;
             /**
-             * @description 추가 정보. 입력값 검증 실패면 항목별 메시지 배열
+             * @description 입력값 검증 실패일 때만 있다. 항목별 메시지 배열
              * @example [
              *       "email must be an email"
              *     ]
              */
-            details?: Record<string, never>;
+            details?: string[];
         };
         ErrorResponse: {
             /**
@@ -346,6 +367,36 @@ export interface components {
         };
         /** @enum {string} */
         Platform: "programmers" | "leetcode";
+        SpiceVoteCountsResponse: {
+            /** @description 덜 매웠다 */
+            easier: number;
+            /** @description 적당했다 */
+            fit: number;
+            /** @description 더 매웠다 */
+            harder: number;
+            /** @description 전체 투표 수 */
+            total: number;
+        };
+        SpiceAuditItemResponse: {
+            /** @description 문제 id (ULID) */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            /** @description leetcode: slug, programmers: 문제 번호 */
+            externalId: string;
+            title: string;
+            /** @description 지금 맵기 */
+            spice: number;
+            votes: components["schemas"]["SpiceVoteCountsResponse"];
+            /** @description (harder - easier) / total. -1 ~ 1, 투표가 없으면 0 */
+            skew: number;
+            /**
+             * @description 판정. 투표 10건 미만이면 insufficient, skew ≥ +0.3 면 raise, ≤ -0.3 면 lower, 나머지는 ok
+             * @enum {string}
+             */
+            verdict: "raise" | "lower" | "ok" | "insufficient";
+            /** @description 한 단계 조정한 맵기 제안. raise·lower 일 때만 값이 있다 */
+            suggestedSpice: number | null;
+        };
         TagResponse: {
             /**
              * @description 필터에 쓰는 값
@@ -890,6 +941,61 @@ export interface operations {
             };
         };
     };
+    SpiceAuditController_list: {
+        parameters: {
+            query?: {
+                /** @description 페이지 (1부터) */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+                /** @description 이 판정의 문제만. raise: 올릴 것, lower: 내릴 것, ok: 적당함, insufficient: 투표 부족 */
+                verdict?: "raise" | "lower" | "ok" | "insufficient";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
+                        data: components["schemas"]["SpiceAuditItemResponse"][];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description CMS 세션이 없음(error.code: login_required) 또는 인증 앱 코드 확인 전(error.code: totp_required) */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 다른 출처에서 보낸 쓰기 요청 */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     CmsProblemsController_list: {
         parameters: {
             query?: {
@@ -897,11 +1003,13 @@ export interface operations {
                 page?: number;
                 /** @description 페이지 크기 */
                 size?: number;
+                /** @description 태그 slug (tags=dp&tags=greedy 또는 tags=dp,greedy). 여러 개일 때 맞추는 방식은 tagsMatch */
+                tags?: string[];
+                /** @description all: tags 를 모두 가진 문제, any: 하나라도 가진 문제 */
+                tagsMatch?: "all" | "any";
                 platform?: components["schemas"]["Platform"];
                 /** @description 제목 또는 externalId 검색 (부분 일치, 대소문자 무시) */
                 q?: string;
-                /** @description 이 태그(slug)가 붙은 문제만 */
-                tag?: string;
                 /** @description true 면 summary 나 constraints 가 빈 문제만 (채워야 할 문제) */
                 incomplete?: boolean;
                 sort?: "updated-desc" | "created-desc" | "spice-asc" | "title";

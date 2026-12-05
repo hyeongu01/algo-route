@@ -73,8 +73,8 @@
 
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | 체감 난이도 투표 API (사용자 투표 저장 + CMS 문제별 집계) | T6 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/5 |
-| BR-2 | 스펙 정합성: `ErrorDetail.details` 타입, CMS 목록 `tag` ↔ 사용자 목록 `tags` | - (임시 처리) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/6 |
+| BR-1 | 체감 난이도 투표 API (사용자 투표 저장 + CMS 문제별 집계) — 반영·종료 | T6 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/5 |
+| BR-2 | 스펙 정합성: `ErrorDetail.details` 타입, CMS 목록 `tag` ↔ 사용자 목록 `tags` — 반영·종료 | - | https://github.com/hyeongu01/algo-route-be-nestjs/issues/6 |
 
 ## 작업 목록
 
@@ -86,7 +86,7 @@
 | T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | done |
 | T4 | 태그 관리 | 2 | T0 | - | feat/cms-t4-tags | done |
 | T5 | 개요를 API 수치로 | 2 | T0 | - | feat/cms-t5-overview | done |
-| T6 | 난이도 감사를 투표 API로 | 2 | T0 | BR-1 | feat/cms-t6-difficulty | todo |
+| T6 | 난이도 감사를 투표 API로 | 3 | T5 | - | feat/cms-t6-difficulty | todo |
 
 ### T0 — 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화
 
@@ -214,12 +214,27 @@
 
 - owns:
   - `src/app/cms/(panel)/difficulty/page.tsx`
-- endpoints: (BR-1에서 생길) CMS 문제별 투표 집계
+  - `src/components/cms/CmsSpiceAudit.tsx` (new)
+  - `src/components/cms/CmsOverview.tsx` (감사 카드만)
+  - `src/lib/cms/types.ts` (타입 별칭 추가만)
+- reads: `src/lib/api/cms.schema.d.ts`, `src/lib/cms/*`, `src/lib/api/client.ts`, `src/lib/spice.ts`, `src/components/ui.tsx`, 기존 목업 화면 문구(`src/app/cms/(panel)/difficulty/page.tsx` 현재 내용, `src/lib/analysis.ts`의 `spiceAudit`)
+- endpoints: `paths["/cms/v1/problems/spice-audit"]["get"]` (`page`, `size`, `verdict`), `paths["/cms/v1/problems/{id}"]["patch"]` (`spice`만)
+- 백엔드 답변 (#5, 2026-12-05): 판정은 서버가 한다 — 투표 10건 미만 `insufficient`, `skew ≥ +0.3` `raise`, `≤ −0.3` `lower`(경계 포함), 나머지 `ok`. 투표 없는 문제도 `insufficient`. 정렬은 raise·lower → ok → insufficient, 그 안에서 `|skew|` 큰 순. `suggestedSpice`는 raise·lower일 때만 값.
 - steps:
-  1. BR-1 답변 후 `/api-plan cms`를 다시 돌려 확정. 감사 결과에서 바로 맵기를 바꾸는 버튼(`PATCH /cms/v1/problems/{id}` `spice`)을 붙인다.
+  1. `src/lib/cms/types.ts`에 `CmsSpiceAuditItem = Schemas["SpiceAuditItemResponse"]`, `CmsSpiceVerdict = CmsSpiceAuditItem["verdict"]`, `CmsSpiceAuditQuery` 별칭 추가 (기존 export는 그대로).
+  2. `CmsSpiceAudit` (client): 상단 수치 카드 4개 — 판정별 `size=1` 병렬 요청의 `pagination.total` (상향 검토·하향 검토·적정·표본 부족). 카드 클릭 또는 탭으로 `verdict` 필터 (URL 쿼리 `verdict`, `useSearchParams` + `router.replace`, `<Suspense>` 안). 기본은 필터 없음(서버 정렬 그대로).
+  3. 목록: `size=20` 페이지 이동. 열: 플랫폼, 제목(→ `/cms/problems/[id]`), 현재 맵기, 투표 막대(덜 매워요/딱 좋아요/더 매워요 비율 + 총 n표), 쏠림 지수(`skew`, 부호 포함 소수 둘째 자리), 판정 칩, 제안 맵기.
+  4. **맵기 바로 적용**: `suggestedSpice`가 있는 행에 "맵기 n로 변경" 버튼 → 행 안 인라인 확인 → `PATCH /cms/v1/problems/{id}` `{ spice: suggestedSpice }` → 성공 시 `revalidatePublic({ problem: { platform, externalId } })` 후 목록·수치 다시 불러오기. 에러는 `cmsErrorMessage` + `details`, 401은 `refreshCmsSession()`.
+  5. "판정 기준" 카드는 유지하되 문구를 서버 기준으로 (10건, ±0.3, "판정은 서버가 계산"). "가상 데이터"·"등급 수정 기능은 추후" 문구 삭제.
+  6. `difficulty/page.tsx`: 제목·설명 + `<CmsSpiceAudit />`. `export const instant = false` 유지. `@/lib/analysis` import 제거.
+  7. `CmsOverview`: "체감 난이도 감사" 카드를 `verdict=raise` + `verdict=lower` 각 `size=1` total 합으로 ("맵기 조정 검토 n", sub "상향 a · 하향 b"), `/cms/difficulty` 링크. "체감 투표 API 준비 중" 문구 삭제. 다른 카드는 건드리지 않는다.
+  8. `src/lib/analysis.ts`·`src/data/feedback.ts`는 지우지 않는다 (사용자 쪽 투표 UI 작업이 정리).
 - done-when:
-  - BR-1 반영 후 확정
-- blocked: BR-1
+  - `npx tsc --noEmit`, `npm run lint`, `npm run build` 통과
+  - `src/app/cms`·`src/components/cms`에 `@/lib/analysis` import 없음
+  - dev(백엔드 실행 중): `/cms/difficulty` 200, dev 로그에 instant-navigation 경고 없음, 세션 없이 `GET /cms/v1/problems/spice-audit?size=1` → 401 `login_required` (rewrite 경유)
+  - PATCH body가 `UpdateProblemBody` 타입 (`{ spice }`만)
+  - 실제 목록·수치·맵기 변경은 사람이 확인 (관리자 로그인 필요)
 
 ## 범위 밖 / 후속
 

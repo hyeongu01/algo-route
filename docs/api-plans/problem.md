@@ -4,7 +4,7 @@
 - integration-branch: feat/problem
 - base-branch: feat/auth (auth의 rewrite 프록시·`api` 클라이언트·`useSession`·`src/lib/api/types.ts`가 필요. `feat/auth`가 main에 머지됐으면 main)
 - schemas: api.schema.d.ts @ 162217e (2026-12-06, 로컬 백엔드), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
-- status: draft
+- status: done
 
 ## 목표
 
@@ -69,8 +69,8 @@
 | T0 | 기반: 문제 API 타입·변환·조회 함수 | 1 | - | - | feat/problem-t0-foundation | done |
 | T1 | 문제 목록 API 연동 | 2 | T0 | - | feat/problem-t1-list | done |
 | T2 | 문제 상세·Q&A 페이지 API 연동 | 2 | T0 | - | feat/problem-t2-detail | done |
-| T3 | 풀이 기록 저장·이력 API 연동 | 3 | T1, T2 | - | feat/problem-t3-attempts | todo |
-| T4 | 워밍업 추천을 API 필터로 교체 | 3 | T2 | - | feat/problem-t4-warmup | todo |
+| T3 | 풀이 기록 저장·이력 API 연동 | 3 | T1, T2 | - | feat/problem-t3-attempts | done |
+| T4 | 워밍업 추천을 API 필터로 교체 | 3 | T2 | - | feat/problem-t4-warmup | done |
 
 ### T0 — 기반: 문제 API 타입·변환·조회 함수
 

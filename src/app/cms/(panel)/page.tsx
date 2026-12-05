@@ -25,7 +25,7 @@ export default function AdminHome() {
               <div className="font-medium">난이도(맵기) 관리</div>
               <div className="text-xs text-gray-500">푼 사람들의 체감 투표로 문제별 맵기가 적절한지 확인합니다.</div>
             </div>
-            <Link href="/admin/difficulty" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
+            <Link href="/cms/difficulty" className="rounded-md bg-slate-900 px-3 py-1.5 text-xs font-medium text-white hover:bg-slate-700">
               열기
             </Link>
           </li>

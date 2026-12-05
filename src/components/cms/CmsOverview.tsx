@@ -6,7 +6,7 @@ import { Card, Stat } from "@/components/ui";
 import { cms } from "@/lib/api/client";
 import { cmsErrorMessage } from "@/lib/cms/errors";
 import { refreshCmsSession } from "@/lib/cms/session";
-import { cmsErrorOf, type CmsError, type CmsProblemListQuery } from "@/lib/cms/types";
+import { cmsErrorOf, type CmsError, type CmsProblemListQuery, type CmsSpiceVerdict } from "@/lib/cms/types";
 
 type Counts = {
   total: number;
@@ -14,6 +14,8 @@ type Counts = {
   programmers: number;
   incomplete: number;
   tags: number;
+  spiceRaise: number;
+  spiceLower: number;
 };
 
 type State =
@@ -42,15 +44,26 @@ async function countTags(): Promise<number> {
   return data.data.length;
 }
 
+/** 맵기 감사에서 이 판정의 문제 수 (size=1의 pagination.total). */
+async function countSpiceVerdict(verdict: CmsSpiceVerdict): Promise<number> {
+  const { data, error, response } = await cms.GET("/cms/v1/problems/spice-audit", {
+    params: { query: { verdict, page: 1, size: 1 } },
+  });
+  if (!data) throw new CountError(cmsErrorOf(error, response));
+  return data.pagination.total;
+}
+
 async function loadCounts(): Promise<Counts> {
-  const [total, leetcode, programmers, incomplete, tags] = await Promise.all([
+  const [total, leetcode, programmers, incomplete, tags, spiceRaise, spiceLower] = await Promise.all([
     countProblems({}),
     countProblems({ platform: "leetcode" }),
     countProblems({ platform: "programmers" }),
     countProblems({ incomplete: true }),
     countTags(),
+    countSpiceVerdict("raise"),
+    countSpiceVerdict("lower"),
   ]);
-  return { total, leetcode, programmers, incomplete, tags };
+  return { total, leetcode, programmers, incomplete, tags, spiceRaise, spiceLower };
 }
 
 const MENU = [
@@ -119,7 +132,16 @@ export default function CmsOverview() {
           <Stat label="요약·제한 미작성" value={v(c?.incomplete)} sub="눌러서 채울 문제 보기" />
         </Link>
         <Stat label="태그" value={v(c?.tags)} />
-        <Stat label="체감 난이도 감사" value="–" sub="체감 투표 API 준비 중" />
+        <Link
+          href="/cms/difficulty"
+          className="block rounded-xl transition hover:ring-2 hover:ring-slate-300 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
+        >
+          <Stat
+            label="맵기 조정 검토"
+            value={c ? v(c.spiceRaise + c.spiceLower) : "–"}
+            sub={c ? `상향 ${v(c.spiceRaise)} · 하향 ${v(c.spiceLower)}` : undefined}
+          />
+        </Link>
       </div>
 
       <Card title="관리 메뉴">

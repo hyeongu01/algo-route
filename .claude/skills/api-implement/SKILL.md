@@ -22,7 +22,7 @@ The integration branch `feat/<plan>` is the end point. Merging it into `main`, p
    - Skip tasks with `status: done`. Skip tasks with `blocked-by` whose issue is still open (`gh issue view <url> --json state`), and report them.
 3. `git status` must be clean. If not, ask the user what to do with the changes rather than stashing silently.
 4. Create or reuse the integration branch:
-   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> main`.
+   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> <base>` where `<base>` is the plan's `base-branch` line if present (e.g. a plan that builds on another unmerged plan), otherwise `main`.
 
 Branch naming: task branches are `feat/<plan>-<tn-slug>`, not `feat/<plan>/<tn-slug>` — git can't create `feat/auth/x` while a branch `feat/auth` exists.
 

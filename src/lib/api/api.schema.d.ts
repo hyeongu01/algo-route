@@ -119,6 +119,67 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 문제 목록
+         * @description 로그인하지 않아도 된다. 로그인했으면 문제마다 내 풀이 상태(my)가 붙고, status 로 거를 수 있다.
+         */
+        get: operations["ProblemsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problems/{platform}/{externalId}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 문제 상세
+         * @description 로그인하지 않아도 된다. 로그인했으면 내 풀이 상태와 풀이 기록(최신순)이 my 에 붙는다.
+         *     프론트 경로 /problems/leetcode_move-zeroes 의 platform, externalId 로 조회한다.
+         */
+        get: operations["ProblemsController_detail"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/tags": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 태그 목록
+         * @description 로그인 없이 볼 수 있다. 이름순 전체 목록이며 문제 목록의 tags 필터에 slug 를 쓴다.
+         */
+        get: operations["TagsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -231,6 +292,193 @@ export interface components {
             picture: string | null;
             /** @description 가입한 시각 */
             createdAt: components["schemas"]["DateResponse"];
+        };
+        PaginationResponse: {
+            /**
+             * @description 현재 페이지 (1부터)
+             * @example 1
+             */
+            page: number;
+            /**
+             * @description 페이지 크기
+             * @example 20
+             */
+            size: number;
+            /**
+             * @description 조건에 맞는 전체 항목 수
+             * @example 132
+             */
+            total: number;
+            /**
+             * @description 전체 페이지 수 (항목이 없으면 0)
+             * @example 7
+             */
+            totalPages: number;
+        };
+        PaginatedSuccessResponse: {
+            /**
+             * @description HTTP 상태 코드
+             * @example 200
+             */
+            statusCode: number;
+            /**
+             * Format: int64
+             * @description 응답 시각. UTC 기준 Unix epoch 밀리초
+             * @example 1796473800000
+             */
+            timestamp: number;
+            /**
+             * @description 정상이면 항상 "ok"
+             * @example ok
+             * @enum {string}
+             */
+            message: "ok";
+            pagination: components["schemas"]["PaginationResponse"];
+        };
+        /** @enum {string} */
+        Platform: "programmers" | "leetcode";
+        TagResponse: {
+            /**
+             * @description 필터에 쓰는 값
+             * @example sliding-window
+             */
+            slug: string;
+            /**
+             * @description 화면 표시 이름
+             * @example 슬라이딩 윈도우
+             */
+            name: string;
+        };
+        LeetcodeMetaResponse: {
+            /**
+             * @description 화면 번호 (283. Move Zeroes)
+             * @example 283
+             */
+            questionId: number;
+            /** @enum {string} */
+            difficulty: "easy" | "medium" | "hard";
+            /** @description 유료(Premium) 문제 */
+            isPaidOnly: boolean;
+        };
+        ProgrammersMetaResponse: {
+            /** @description Lv.0 ~ Lv.5 */
+            level: number;
+            /** @example 해시 */
+            category?: string;
+        };
+        MyProblemStatusResponse: {
+            /**
+             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @enum {string}
+             */
+            status: "solved" | "failed" | "unsolved";
+            /** @description 풀이 기록 수 */
+            attemptCount: number;
+            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            lastAttemptedAt: components["schemas"]["DateResponse"] | null;
+        };
+        ProblemListItemResponse: {
+            /** @description 문제 id (ULID) */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            /**
+             * @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호. 상세 조회 경로에 쓴다
+             * @example move-zeroes
+             */
+            externalId: string;
+            /** @example Move Zeroes */
+            title: string;
+            /** @description 원문 링크 */
+            url: string;
+            /** @description 맵기 1~5 */
+            spice: number;
+            tags: components["schemas"]["TagResponse"][];
+            /** @description platform 이 leetcode 일 때만 값이 있다 */
+            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
+            /** @description platform 이 programmers 일 때만 값이 있다 */
+            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
+            /** @description 내 풀이 상태. 로그인하지 않았으면 null */
+            my: components["schemas"]["MyProblemStatusResponse"] | null;
+        };
+        /**
+         * @description 플랫폼 채점 결과 (사용자가 고른 값)
+         * @enum {string}
+         */
+        AttemptResult: "solved" | "failed";
+        /** @enum {string} */
+        Language: "java" | "python" | "cpp" | "javascript";
+        AttemptResponse: {
+            id: string;
+            /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
+            result: components["schemas"]["AttemptResult"];
+            language: components["schemas"]["Language"];
+            code: string;
+            memo: string;
+            /** @description 풀이에 걸린 시간 (초) */
+            seconds: number | null;
+            /** @description 실패했을 때 막힌 지점 */
+            blocker: string | null;
+            createdAt: components["schemas"]["DateResponse"];
+        };
+        MyProblemRecordResponse: {
+            /**
+             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @enum {string}
+             */
+            status: "solved" | "failed" | "unsolved";
+            /** @description 풀이 기록 수 */
+            attemptCount: number;
+            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            lastAttemptedAt: components["schemas"]["DateResponse"] | null;
+            /** @description 풀이 기록, 최신순 */
+            attempts: components["schemas"]["AttemptResponse"][];
+        };
+        ProblemDetailResponse: {
+            /** @description 문제 id (ULID) */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            /**
+             * @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호. 상세 조회 경로에 쓴다
+             * @example move-zeroes
+             */
+            externalId: string;
+            /** @example Move Zeroes */
+            title: string;
+            /** @description 원문 링크 */
+            url: string;
+            /** @description 맵기 1~5 */
+            spice: number;
+            tags: components["schemas"]["TagResponse"][];
+            /** @description platform 이 leetcode 일 때만 값이 있다 */
+            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
+            /** @description platform 이 programmers 일 때만 값이 있다 */
+            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
+            /** @description 내 풀이 상태와 기록. 로그인하지 않았으면 null */
+            my: components["schemas"]["MyProblemRecordResponse"] | null;
+            /** @description 문제 요약 (원문 아님) */
+            summary: string | null;
+            /**
+             * @description 입력 제한
+             * @example 1 ≤ n ≤ 10^4
+             */
+            constraints: string | null;
+        };
+        TagWithCountResponse: {
+            /**
+             * @description 필터에 쓰는 값
+             * @example sliding-window
+             */
+            slug: string;
+            /**
+             * @description 화면 표시 이름
+             * @example 슬라이딩 윈도우
+             */
+            name: string;
+            /**
+             * @description 이 태그가 붙은 문제 수
+             * @example 12
+             */
+            problemCount: number;
         };
     };
     responses: never;
@@ -466,6 +714,95 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProblemsController_list: {
+        parameters: {
+            query?: {
+                /** @description 페이지 (1부터) */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+                platform?: components["schemas"]["Platform"];
+                /** @description 제목 검색 (부분 일치, 대소문자 무시) */
+                q?: string;
+                /** @description 태그 slug. 여러 개면 모두 가진 문제만 (tags=dp&tags=greedy 또는 tags=dp,greedy) */
+                tags?: string[];
+                /** @description 내 풀이 상태. solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
+                status?: "solved" | "failed" | "unsolved";
+                sort?: "spice-asc" | "spice-desc" | "title";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
+                        data: components["schemas"]["ProblemListItemResponse"][];
+                    };
+                };
+            };
+        };
+    };
+    ProblemsController_detail: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: components["schemas"]["Platform"];
+                /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
+                externalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["ProblemDetailResponse"];
+                    };
+                };
+            };
+            /** @description 없는 문제 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TagsController_list: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["TagWithCountResponse"][];
+                    };
                 };
             };
         };

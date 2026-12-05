@@ -7,7 +7,7 @@ description: Execute an API integration plan from docs/api-plans/<plan>.md by ru
 
 Run a plan written by `/api-plan`: parallel workers on separate branches, merged into one integration branch. You are the orchestrator — you don't write feature code yourself except to resolve merge conflicts or fix integration breakage.
 
-The integration branch `feat/<plan>` is the end point. Merging it into `main`, pushing, or opening a PR is the user's call; offer it at the end rather than doing it.
+Branch flow: `main` ← (사람이) `develop` ← (이 스킬이) `feat/<plan>` ← 작업 브랜치. When every runnable task of the plan is done, this skill merges `feat/<plan>` into `develop` (Step 4). Pushing, opening PRs, and anything touching `main` are the user's call; offer them at the end rather than doing them.
 
 ## Inputs
 
@@ -22,7 +22,7 @@ The integration branch `feat/<plan>` is the end point. Merging it into `main`, p
    - Skip tasks with `status: done`. Skip tasks with `blocked-by` whose issue is still open (`gh issue view <url> --json state`), and report them.
 3. `git status` must be clean. If not, ask the user what to do with the changes rather than stashing silently.
 4. Create or reuse the integration branch:
-   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> <base>` where `<base>` is the plan's `base-branch` line if present (e.g. a plan that builds on another unmerged plan), otherwise `main`.
+   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> <base>` where `<base>` is the plan's `base-branch` line if present (e.g. a plan that builds on another unmerged plan), otherwise `develop` (create `develop` from `main` first if it doesn't exist).
 
 Branch naming: task branches are `feat/<plan>-<tn-slug>`, not `feat/<plan>/<tn-slug>` — git can't create `feat/auth/x` while a branch `feat/auth` exists.
 
@@ -65,6 +65,16 @@ After every worker in the wave has returned, on `feat/<plan>` in the main checko
 
 Then start the next wave.
 
+## Step 4 — Merge into develop
+
+Only when every task in the plan is `done` (tasks that are `blocked`/`failed`/`conflict`, or that this run skipped, mean the plan isn't finished — report and stop before this step unless the user asked to merge anyway):
+
+1. `git switch develop` (create it from `main` if missing). If the plan has a `base-branch` that isn't merged into `develop` yet (`git merge-base --is-ancestor <base> develop`), merge that first the same way, so `develop` gets the commits in order.
+2. `git merge --no-ff feat/<plan> -m "merge: feat/<plan> → develop"`. Resolve mechanical conflicts; abort and ask on design conflicts.
+3. Run `npx tsc --noEmit`, `npm run lint`, `npm run build` on `develop`. If something breaks, fix it in a `fix(<plan>): ...` commit on `develop` or revert the merge and report.
+4. Set the plan's `status:` line to `merged` and commit on `develop`.
+5. Don't push. Switch back to `develop` as the working branch.
+
 ## Finish
 
 Report to the user:
@@ -72,6 +82,7 @@ Report to the user:
 - A per-task table: status, branch, short summary, and what to look at for anything failed, conflicted, or blocked.
 - The verification results for `feat/<plan>` (tsc, lint, build), with the error output if any failed.
 - Integration fixes you made yourself.
-- Next options: review `git log main..feat/<plan>`, push, or open a PR to `main` (only on request).
+- Whether `feat/<plan>` was merged into `develop` (and the develop verification), or why not.
+- Next options (only on request): push `develop`/`feat/<plan>`, open a PR `develop` → `main`.
 
 Commit messages you write follow the repo's style (`feat: ...`, `fix: ...`, `docs: ...`, Korean OK) and end with the Co-Authored-By line from the session's attribution instructions.

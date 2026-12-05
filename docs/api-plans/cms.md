@@ -81,12 +81,12 @@
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
 | T0 | 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화 | 1 | - | - | feat/cms-t0-foundation | done |
-| T1 | CMS 로그인·2차 확인 화면 | 2 | T0 | - | feat/cms-t1-login | todo |
-| T2 | 문제 목록·삭제 | 2 | T0 | - | feat/cms-t2-problem-list | todo |
-| T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | todo |
-| T4 | 태그 관리 | 2 | T0 | - | feat/cms-t4-tags | todo |
-| T5 | 개요를 API 수치로 | 2 | T0 | - | feat/cms-t5-overview | todo |
-| T6 | 난이도 감사를 투표 API로 | 2 | T0 | BR-1 | feat/cms-t6-difficulty | todo |
+| T1 | CMS 로그인·2차 확인 화면 | 2 | T0 | - | feat/cms-t1-login | done |
+| T2 | 문제 목록·삭제 | 2 | T0 | - | feat/cms-t2-problem-list | done |
+| T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | done |
+| T4 | 태그 관리 | 2 | T0 | - | feat/cms-t4-tags | done |
+| T5 | 개요를 API 수치로 | 2 | T0 | - | feat/cms-t5-overview | done |
+| T6 | 난이도 감사를 투표 API로 | 2 | T0 | BR-1 | feat/cms-t6-difficulty | blocked |
 
 ### T0 — 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화
 

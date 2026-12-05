@@ -160,6 +160,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/{platform}/{externalId}/attempts": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 기록 저장
+         * @description 저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
+         */
+        post: operations["ProblemAttemptsController_create"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tags": {
         parameters: {
             query?: never;
@@ -463,6 +483,22 @@ export interface components {
              */
             constraints: string | null;
         };
+        CreateAttemptBody: {
+            /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
+            result: components["schemas"]["AttemptResult"];
+            language: components["schemas"]["Language"];
+            /** @description 제출한 코드 */
+            code: string;
+            /**
+             * @description 메모. 보내지 않으면 빈 문자열
+             * @default
+             */
+            memo: string;
+            /** @description 풀이에 걸린 시간 (초, 최대 하루) */
+            seconds?: number | null;
+            /** @description 실패했을 때 막힌 지점 (예: "시간 초과"). 빈 문자열이면 null */
+            blocker?: string | null;
+        };
         TagWithCountResponse: {
             /**
              * @description 필터에 쓰는 값
@@ -728,8 +764,16 @@ export interface operations {
                 platform?: components["schemas"]["Platform"];
                 /** @description 제목 검색 (부분 일치, 대소문자 무시) */
                 q?: string;
-                /** @description 태그 slug. 여러 개면 모두 가진 문제만 (tags=dp&tags=greedy 또는 tags=dp,greedy) */
+                /** @description 태그 slug (tags=dp&tags=greedy 또는 tags=dp,greedy). 여러 개일 때 맞추는 방식은 tagsMatch */
                 tags?: string[];
+                /** @description all: tags 를 모두 가진 문제, any: 하나라도 가진 문제 */
+                tagsMatch?: "all" | "any";
+                /** @description 맵기 이상 (포함) */
+                spiceMin?: number;
+                /** @description 맵기 이하 (포함). spiceMin 보다 작으면 결과가 비어 있다 */
+                spiceMax?: number;
+                /** @description 뺄 문제 id (ULID). 상세 화면에서 지금 문제를 빼고 추천할 때 */
+                exclude?: string;
                 /** @description 내 풀이 상태. solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
                 status?: "solved" | "failed" | "unsolved";
                 sort?: "spice-asc" | "spice-desc" | "title";
@@ -773,6 +817,62 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["ProblemDetailResponse"];
                     };
+                };
+            };
+            /** @description 없는 문제 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    ProblemAttemptsController_create: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: components["schemas"]["Platform"];
+                /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
+                externalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateAttemptBody"];
+            };
+        };
+        responses: {
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["AttemptResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 없는 문제 */

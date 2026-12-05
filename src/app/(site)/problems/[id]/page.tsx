@@ -6,51 +6,58 @@ import QnaLink from "@/components/QnaLink";
 import ProblemSummary from "@/components/ProblemSummary";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import { splitProblemId } from "@/lib/api/problems";
-import { getProblemDetail, getWarmupCandidates } from "@/lib/api/problems.server";
-import type { Problem } from "@/lib/types";
+import { getProblemDetail, getWarmups } from "@/lib/api/problems.server";
+import { getTags } from "@/lib/api/tags";
+import { TagNamesProvider } from "@/lib/api/tags.client";
 import { idFromSlug } from "@/lib/slug";
 
-/** 못 풀었을 때 권하는 워밍업: 태그가 겹치고 더 순한 문제 (안 푼/못 푼 우선 → 겹치는 태그 많은 순 → 맵기 높은 순, 3개). */
-function pickRelated(problem: Problem, candidates: Problem[]): Problem[] {
-  // 서버 캐시 데이터라 `my`가 없어 후보는 모두 unsolved로 온다 — 정렬 규칙은 그대로 둔다.
-  const overlap = (p: Problem) => p.tags.filter((t) => problem.tags.includes(t)).length;
-  return candidates
-    .filter((p) => p.id !== problem.id && p.spice < problem.spice && overlap(p) > 0)
-    .sort((a, b) => Number(a.status === "solved") - Number(b.status === "solved") || overlap(b) - overlap(a) || b.spice - a.spice)
-    .slice(0, 3);
-}
-
 // params는 <Suspense> 안에서 await한다 (결정 사항 6, ISR with Cache Components).
-async function ProblemDetailContent({ params }: Pick<PageProps<"/problems/[id]">, "params">) {
+async function ProblemDetailContent({
+  params,
+}: Pick<PageProps<"/problems/[id]">, "params">) {
   const { id } = await params;
   const key = splitProblemId(idFromSlug(id));
   if (!key) notFound();
   const detail = await getProblemDetail(key.platform, key.externalId);
   if (!detail) notFound();
   const { problem, summary, constraints } = detail;
-  const related = pickRelated(problem, await getWarmupCandidates());
+  const [related, tags] = await Promise.all([
+    getWarmups(detail.apiId, problem.tags, problem.spice),
+    getTags(),
+  ]);
 
   return (
-    <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
-      <div className="order-2 space-y-4 lg:sticky lg:top-4 lg:order-1">
-        <AttemptHistory problem={problem} />
-        <QnaLink problem={problem} />
+    <TagNamesProvider tags={tags}>
+      <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">
+        <div className="order-2 space-y-4 lg:sticky lg:top-4 lg:order-1">
+          <AttemptHistory problem={problem} />
+          <QnaLink problem={problem} />
+        </div>
+        <div className="order-1 min-w-0 space-y-4 lg:order-2">
+          <ProblemSummary summary={summary} constraints={constraints} />
+          <ProblemWorkspace problem={problem} related={related} />
+        </div>
       </div>
-      <div className="order-1 min-w-0 space-y-4 lg:order-2">
-        <ProblemSummary summary={summary} constraints={constraints} />
-        <ProblemWorkspace problem={problem} related={related} />
-      </div>
-    </div>
+    </TagNamesProvider>
   );
 }
 
 export default function ProblemDetail(props: PageProps<"/problems/[id]">) {
   return (
     <div className="space-y-4">
-      <Link href="/problems" className="text-sm text-gray-500 hover:text-indigo-600">
+      <Link
+        href="/problems"
+        className="text-sm text-gray-500 hover:text-indigo-600"
+      >
         ← 전체 문제
       </Link>
-      <Suspense fallback={<div className="py-12 text-center text-sm text-gray-400">문제를 불러오는 중…</div>}>
+      <Suspense
+        fallback={
+          <div className="py-12 text-center text-sm text-gray-400">
+            문제를 불러오는 중…
+          </div>
+        }
+      >
         <ProblemDetailContent params={props.params} />
       </Suspense>
     </div>

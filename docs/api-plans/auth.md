@@ -3,7 +3,7 @@
 - plan: auth
 - integration-branch: feat/auth
 - schemas: api.schema.d.ts @ ebea8cf (2026-12-05, 백엔드 로컬 커밋 44d1410 — 아직 미푸시), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
-- status: done
+- status: merged
 
 ## 목표
 

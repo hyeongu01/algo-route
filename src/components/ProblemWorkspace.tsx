@@ -6,7 +6,8 @@ import AnalysisView from "@/components/AnalysisView";
 import { Card, PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
 import MemoEditor from "@/components/MemoEditor";
 import { EDITOR_SIZES, useDefaultLang, useEditorSize } from "@/lib/prefs";
-import { saveRecord } from "@/lib/records";
+import { useProblemAttempts, type SolveRecord } from "@/lib/api/attempts";
+import { useTagNames } from "@/lib/api/tags.client";
 import { problemHref } from "@/lib/slug";
 import { analyze, fmtTime, LANGS, type Analysis, type Lang } from "@/lib/solution";
 import type { Problem } from "@/lib/types";
@@ -85,6 +86,14 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const lang = chosenLang ?? defaultLang;
   const [confirmQuit, setConfirmQuit] = useState(false);
   const [blocker, setBlocker] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  /** 포기한 시도가 저장됐는지. 서버 모드에서는 막힌 지점을 고른 뒤 한 번만 저장한다 (수정 API 없음). */
+  const [failedSaved, setFailedSaved] = useState(false);
+  /** 포기 시점에 저장을 미뤘는지 (= 저장 후 수정 불가: 로그인 상태) */
+  const [deferFailed, setDeferFailed] = useState(false);
+  const { save, editable } = useProblemAttempts(problem);
+  const tagName = useTagNames();
   const failedAt = useRef("");
   const startedAt = useRef(0);
   const base = useRef(0);
@@ -101,13 +110,14 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     };
   }, [phase, paused]);
 
-  // 풀이 중 새로고침/이탈 시 작성한 내용이 사라지므로 경고 (임시 저장은 백엔드 연결 후)
+  // 풀이 중(또는 포기한 시도를 아직 저장하지 않았을 때) 새로고침/이탈 시 작성한 내용이 사라지므로 경고
+  const unsaved = phase === "solving" || (phase === "gaveup" && !failedSaved);
   useEffect(() => {
-    if (phase !== "solving") return;
+    if (!unsaved) return;
     const h = (e: BeforeUnloadEvent) => e.preventDefault();
     window.addEventListener("beforeunload", h);
     return () => window.removeEventListener("beforeunload", h);
-  }, [phase]);
+  }, [unsaved]);
 
   useEffect(() => {
     if (phase !== "solving") return;
@@ -124,24 +134,46 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     setPaused(false);
     setPhase("solving");
   };
-  const finish = () => {
+  /** 저장. 실패하면 메시지를 보여주고 false (입력값은 그대로 둔다). */
+  const persist = async (r: SolveRecord): Promise<boolean> => {
+    setSaving(true);
+    setSaveError(null);
+    try {
+      await save(r);
+      return true;
+    } catch (e) {
+      setSaveError(e instanceof Error ? e.message : "저장하지 못했어요");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+  const finish = async () => {
+    if (saving) return;
     const total = base.current + (paused ? 0 : since(startedAt.current));
-    setSeconds(total);
     const a = analyze(result, total, problem.spice, problem.tags, lang);
+    const ok = await persist({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
+    if (!ok) return;
+    setSeconds(total);
     setAnalysis(a);
-    saveRecord({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
     setPhase("done");
   };
-  // 포기한 시도는 같은 at으로 갱신해서(막힌 지점 추가) 내역이 중복되지 않게 한다.
-  const persistFailed = (total: number, b?: string) => {
-    saveRecord({ problemId: problem.id, status: "failed", lang, memo, code: result, seconds: total, at: failedAt.current, analysis: null, blocker: b });
+  // 로컬 저장은 포기한 시도를 같은 at으로 갱신해서(막힌 지점 추가) 내역이 중복되지 않게 한다.
+  const persistFailed = async (total: number, b?: string) => {
+    const ok = await persist({ problemId: problem.id, status: "failed", lang, memo, code: result, seconds: total, at: failedAt.current, analysis: null, blocker: b });
+    if (ok) setFailedSaved(true);
+    return ok;
   };
   const giveUp = () => {
     const total = base.current + (paused ? 0 : since(startedAt.current));
     setSeconds(total);
     failedAt.current = new Date().toISOString();
-    persistFailed(total);
     setConfirmQuit(false);
+    setSaveError(null);
+    setFailedSaved(false);
+    setDeferFailed(!editable);
+    // 로그인 상태(서버)는 저장 후 수정할 수 없으므로 막힌 지점을 고른 뒤 한 번에 저장한다.
+    if (editable) void persistFailed(total);
     setPhase("gaveup");
   };
 
@@ -165,7 +197,13 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
           )}
 
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {!result.trim() && <span className="text-xs text-gray-400">풀이를 입력하면 &lsquo;다 풀었어요&rsquo;가 켜져요</span>}
+            {saveError ? (
+              <span role="alert" className="text-xs text-rose-600">
+                저장하지 못했어요: {saveError}
+              </span>
+            ) : (
+              !result.trim() && <span className="text-xs text-gray-400">풀이를 입력하면 &lsquo;다 풀었어요&rsquo;가 켜져요</span>
+            )}
             {confirmQuit ? (
               <span className="flex items-center gap-2 text-sm text-gray-600">
                 포기하고 &lsquo;못 푼 문제&rsquo;로 기록할까요?
@@ -177,16 +215,20 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                 </button>
               </span>
             ) : (
-              <button onClick={() => setConfirmQuit(true)} className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50">
+              <button
+                onClick={() => setConfirmQuit(true)}
+                disabled={saving}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
                 못 풀겠어요
               </button>
             )}
             <button
-              onClick={finish}
-              disabled={!result.trim()}
+              onClick={() => void finish()}
+              disabled={!result.trim() || saving}
               className="rounded-md bg-emerald-600 px-4 py-1.5 text-sm font-medium text-white hover:bg-emerald-700 disabled:cursor-not-allowed disabled:bg-gray-300"
             >
-              다 풀었어요
+              {saving ? "저장 중…" : "다 풀었어요"}
             </button>
           </div>
         </div>
@@ -214,7 +256,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
           <h1 className="text-2xl font-bold">{problem.title}</h1>
           <div className="flex flex-wrap gap-1">
             {problem.tags.map((t) => (
-              <Tag key={t}>{t}</Tag>
+              <Tag key={t}>{tagName(t)}</Tag>
             ))}
           </div>
         </div>
@@ -286,7 +328,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
               <div>
                 <div className="text-xs text-gray-500">투자한 시간</div>
                 <div className="text-2xl font-bold">{fmtTime(seconds)}</div>
-                <div className="mt-1 text-xs text-gray-400">이 문제는 &lsquo;못 푼 문제&rsquo;로 분류됩니다 . 메모와 작성하던 코드와 함께 &lsquo;내 풀이&rsquo;에 저장돼요 (지금은 이 브라우저에만). 시도마다 내역에 쌓여요.</div>
+                <div className="mt-1 text-xs text-gray-400">이 문제는 &lsquo;못 푼 문제&rsquo;로 분류됩니다. 메모와 작성하던 코드와 함께 &lsquo;내 풀이&rsquo;에 저장돼요{deferFailed ? "" : " (로그인하지 않아 이 브라우저에만)"}. 시도마다 내역에 쌓여요.</div>
               </div>
               <div>
                 <div className="mb-1 text-sm text-gray-600">어디서 막혔나요?</div>
@@ -294,17 +336,42 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                   {BLOCKERS.map((b) => (
                     <button
                       key={b}
+                      disabled={saving || (deferFailed && failedSaved)}
                       onClick={() => {
+                        if (deferFailed) {
+                          // 서버 저장 전: 고르기만 한다 (다시 누르면 해제)
+                          setBlocker((cur) => (cur === b ? null : b));
+                          return;
+                        }
                         setBlocker(b);
-                        persistFailed(seconds, b);
+                        void persistFailed(seconds, b);
                       }}
-                      className={`rounded-full px-3 py-1 text-xs ${blocker === b ? "bg-rose-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                      className={`rounded-full px-3 py-1 text-xs disabled:cursor-not-allowed ${blocker === b ? "bg-rose-600 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200 disabled:hover:bg-gray-100"}`}
                     >
                       {b}
                     </button>
                   ))}
                 </div>
-                {blocker && <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다 (목업)</div>}
+                {deferFailed && !failedSaved && (
+                  <button
+                    onClick={() => void persistFailed(seconds, blocker ?? undefined)}
+                    disabled={saving}
+                    className="mt-3 rounded-md bg-rose-600 px-3 py-1.5 text-xs font-medium text-white hover:bg-rose-700 disabled:cursor-not-allowed disabled:bg-gray-300"
+                  >
+                    {saving ? "저장 중…" : blocker ? "못 푼 문제로 기록하기" : "막힌 지점 없이 기록하기"}
+                  </button>
+                )}
+                {saveError && (
+                  <div role="alert" className="mt-1 text-xs text-rose-600">
+                    저장하지 못했어요: {saveError}
+                  </div>
+                )}
+                {deferFailed && failedSaved && (
+                  <div className="mt-1 text-xs text-emerald-600">{blocker ? `‘${blocker}’ 기록됨` : "기록됨"} — 이후 추천에 반영됩니다 (목업)</div>
+                )}
+                {!deferFailed && blocker && failedSaved && (
+                  <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다 (목업)</div>
+                )}
               </div>
             </div>
             <div>

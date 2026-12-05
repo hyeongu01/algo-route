@@ -3,7 +3,7 @@
 - plan: cms
 - integration-branch: feat/cms
 - schemas: api.schema.d.ts @ 162217e, cms.schema.d.ts @ fc0d659 (2026-12-06, 로컬 백엔드)
-- status: done
+- status: merged
 
 ## 목표
 

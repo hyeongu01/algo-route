@@ -9,6 +9,7 @@ import { SPICE_LEVELS } from "@/lib/spice";
 import { fetchProblemPage, type PaginationResponse, type ProblemListQuery } from "@/lib/api/problems";
 import type { Tag as ApiTag } from "@/lib/api/tags";
 import { useTagNames } from "@/lib/api/tags.client";
+import { useSession } from "@/lib/auth/client";
 import type { Platform, Problem, Status } from "@/lib/types";
 
 const STATUS: Record<Status, { label: string; chip: string }> = {
@@ -53,14 +54,34 @@ interface ListState {
   error: boolean;
 }
 
-/** 서버에 보내는 조건. 상태(status)는 보내지 않는다 (결정 사항 3: 로컬 기록 병합 후 클라이언트에서 거른다). */
-function buildQuery(platform: Platform | "all", tags: string[], q: string, sort: Sort): ProblemListQuery {
-  const query: ProblemListQuery = { size: PAGE_SIZE, sort };
+const STATUSES: Status[] = ["solved", "failed", "unsolved"];
+
+/** 상태를 뺀 서버 조건 (플랫폼·태그·검색). 상태별 개수 요청에도 쓴다. */
+function baseQuery(platform: Platform | "all", tags: string[], q: string): ProblemListQuery {
+  const query: ProblemListQuery = {};
   if (platform !== "all") query.platform = platform;
   if (tags.length > 0) query.tags = tags;
   const term = q.trim();
   if (term) query.q = term;
   return query;
+}
+
+/**
+ * 목록 요청 조건. 상태(status)는 로그인했을 때만 서버에 보낸다 (서버 기록 = 내 기록).
+ * 비로그인이면 보내지 않고 로컬 기록 병합 후 클라이언트에서 거른다 (결정 사항 3).
+ */
+function buildQuery(base: ProblemListQuery, sort: Sort, serverStatus: Status | null): ProblemListQuery {
+  const query: ProblemListQuery = { ...base, size: PAGE_SIZE, sort };
+  if (serverStatus) query.status = serverStatus;
+  return query;
+}
+
+/** 상태별 개수 (로그인 시). 상태마다 size=1 요청을 보내 pagination.total을 쓴다 (이슈 #3 답변). */
+async function fetchStatusCounts(base: ProblemListQuery): Promise<Record<Status, number>> {
+  const totals = await Promise.all(
+    STATUSES.map((status) => fetchProblemPage({ ...base, status, page: 1, size: 1 }).then((r) => r.pagination.total)),
+  );
+  return { solved: totals[0], failed: totals[1], unsolved: totals[2] };
 }
 
 function appendUnique(cur: Problem[], next: Problem[]): Problem[] {
@@ -70,6 +91,8 @@ function appendUnique(cur: Problem[], next: Problem[]): Problem[] {
 
 export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   const records = useRecords();
+  const session = useSession();
+  const authed = session.status === "authenticated";
   const tagName = useTagNames();
   const [platform, setPlatform] = useState<Platform | "all">("all");
   const [status, setStatus] = useState<Status | "all">("all");
@@ -86,7 +109,9 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
     return () => clearTimeout(t);
   }, [q]);
 
-  const query = useMemo(() => buildQuery(platform, tags, debouncedQ, sort), [platform, tags, debouncedQ, sort]);
+  const base = useMemo(() => baseQuery(platform, tags, debouncedQ), [platform, tags, debouncedQ]);
+  const serverStatus = authed && status !== "all" ? status : null;
+  const query = useMemo(() => buildQuery(base, sort, serverStatus), [base, sort, serverStatus]);
   // retry를 key에 넣어 "다시 시도"가 같은 조건을 새로 요청하게 한다.
   const key = `${JSON.stringify(query)}#${retry}`;
 
@@ -113,6 +138,27 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
     };
   }, [key, query]);
 
+  // 상태별 개수: 로그인했을 때만 (비로그인은 서버 기록이 없어 로컬과 다르므로 숨긴다)
+  const countKey = authed ? `${JSON.stringify(base)}#${retry}` : null;
+  const [counts, setCounts] = useState<{ key: string; value: Record<Status, number> | null } | null>(null);
+  useEffect(() => {
+    if (!countKey) return;
+    let cancelled = false;
+    fetchStatusCounts(base).then(
+      (value) => {
+        if (!cancelled) setCounts({ key: countKey, value });
+      },
+      (e: unknown) => {
+        console.error(e);
+        if (!cancelled) setCounts({ key: countKey, value: null });
+      },
+    );
+    return () => {
+      cancelled = true;
+    };
+  }, [countKey, base]);
+  const statusCounts = countKey && counts?.key === countKey ? counts.value : null;
+
   const hasMore = !loading && !list.error && list.pagination !== null && list.pagination.page < list.pagination.totalPages;
 
   const loadMore = () => {
@@ -132,16 +178,34 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
     );
   };
 
-  // 이 앱에서 푼/포기한 기록이 있으면 상태에 반영 (TODO(BR-1): 쓰기 API 반영 후 서버 상태·서버 필터로)
+  // 로그인: 서버 my 상태 그대로 + 서버에서 상태 필터.
+  // 비로그인: 이 브라우저에서 푼/포기한 기록이 있으면 상태에 반영하고 클라이언트에서 거른다.
+  const mergeLocal = session.status === "anonymous";
   const problems = useMemo(
-    () => (loading ? [] : list.items.map((p) => (records[p.id] ? { ...p, status: records[p.id].status } : p))),
-    [loading, list.items, records],
+    () =>
+      loading
+        ? []
+        : mergeLocal
+          ? list.items.map((p) => (records[p.id] ? { ...p, status: records[p.id].status } : p))
+          : list.items,
+    [loading, list.items, records, mergeLocal],
   );
-  const rows = useMemo(() => problems.filter((p) => status === "all" || p.status === status), [problems, status]);
+  const clientFilter = status !== "all" && !serverStatus;
+  const rows = useMemo(
+    () => (clientFilter ? problems.filter((p) => p.status === status) : problems),
+    [problems, status, clientFilter],
+  );
 
   const tagOptions = useMemo(() => [...allTags].sort((a, b) => a.name.localeCompare(b.name, "ko")), [allTags]);
   const toggleTag = (t: string) => setTags((cur) => (cur.includes(t) ? cur.filter((x) => x !== t) : [...cur, t]));
   const total = list.pagination && !loading ? list.pagination.total : null;
+  // "전체" pill: 상태별 개수가 있으면 그 합, 없으면 (상태 필터를 서버에 안 보냈을 때만) 목록의 total
+  const allTotal = statusCounts
+    ? statusCounts.solved + statusCounts.failed + statusCounts.unsolved
+    : serverStatus
+      ? null
+      : total;
+  const countLabel = (label: string, s: Status) => (statusCounts ? `${label} ${statusCounts[s]}` : label);
 
   return (
     <div className="space-y-4">
@@ -153,15 +217,15 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
               onChange={setPlatform}
               options={[{ v: "all", label: "전체 플랫폼" }, { v: "leetcode", label: "LeetCode" }, { v: "programmers", label: "프로그래머스" }]}
             />
-            {/* 상태별 개수는 API 집계가 없어 숨긴다 (결정 사항 5, TODO(BR-2)) */}
+            {/* 상태별 개수는 로그인했을 때만 (비로그인은 로컬 기록과 서버 집계가 달라 숨긴다) */}
             <Pills
               value={status}
               onChange={setStatus}
               options={[
-                { v: "all", label: total !== null ? `전체 ${total}` : "전체" },
-                { v: "solved", label: "푼" },
-                { v: "failed", label: "못 푼" },
-                { v: "unsolved", label: "안 푼" },
+                { v: "all", label: allTotal !== null ? `전체 ${allTotal}` : "전체" },
+                { v: "solved", label: countLabel("푼", "solved") },
+                { v: "failed", label: countLabel("못 푼", "failed") },
+                { v: "unsolved", label: countLabel("안 푼", "unsolved") },
               ]}
             />
           </div>
@@ -257,7 +321,7 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
           )}
           {!loading && !list.error && rows.length === 0 && (
             <li className="px-5 py-10 text-center text-sm text-gray-400">
-              {status !== "all" && hasMore ? "불러온 문제 중에는 조건에 맞는 문제가 없습니다. 더 불러와 보세요." : "조건에 맞는 문제가 없습니다."}
+              {clientFilter && hasMore ? "불러온 문제 중에는 조건에 맞는 문제가 없습니다. 더 불러와 보세요." : "조건에 맞는 문제가 없습니다."}
             </li>
           )}
         </ul>

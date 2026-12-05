@@ -58,9 +58,9 @@
 
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | (미등록) |
-| BR-2 | 목록 상태별 개수, 맵기 범위·태그 OR 필터 | - (T1·T2는 임시 처리) | (미등록) |
-| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | (미등록) |
+| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/2 |
+| BR-2 | 목록 상태별 개수, 맵기 범위·태그 OR 필터 | - (T1·T2는 임시 처리) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/3 |
+| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/4 |
 
 ## 작업 목록
 

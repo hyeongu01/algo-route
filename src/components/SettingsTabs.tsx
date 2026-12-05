@@ -6,6 +6,7 @@ import { usePathname } from "next/navigation";
 const tabs = [
   { href: "/settings", label: "일반" },
   { href: "/settings/editor", label: "에디터" },
+  { href: "/settings/account", label: "계정" },
 ];
 
 export default function SettingsTabs() {

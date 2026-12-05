@@ -4,13 +4,6 @@ import { useMemo, useSyncExternalStore } from "react";
 import { priorWeight, type Prior, type ProbeAnswer } from "./initial-spice";
 import { useRecords } from "./records";
 
-/** 가입 정보 (목업: 이 브라우저의 localStorage에만 저장. 비밀번호는 저장하지 않는다.) */
-export interface Profile {
-  name: string;
-  email: string;
-  at: string;
-}
-
 /** 온보딩 결과 */
 export interface Onboarding {
   spice: number;
@@ -71,20 +64,16 @@ function createStore<T>(key: string, valid: (v: unknown) => v is T) {
 
 const obj = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null;
 
-const profileStore = createStore<Profile>("algo-route:profile", (v): v is Profile => obj(v) && typeof v.name === "string" && typeof v.email === "string");
 const onboardingStore = createStore<Onboarding>(
   "algo-route:onboarding:v1",
   (v): v is Onboarding => obj(v) && typeof v.spice === "number" && v.spice >= 1 && v.spice <= 5 && Array.isArray(v.answers),
 );
 
-export const useProfile = profileStore.use;
-export const saveProfile = profileStore.set;
 export const useOnboarding = onboardingStore.use;
 export const saveOnboarding = onboardingStore.set;
 
-/** 로그아웃: 계정에 딸린 가입 정보와 초기 맵기를 지운다. 풀이 기록과 화면 설정은 이 브라우저에 남긴다. */
+/** 로컬 계정 데이터(초기 맵기) 삭제 — 세션 종료는 `signOut()`. 풀이 기록과 화면 설정은 이 브라우저에 남긴다. */
 export function logout() {
-  profileStore.clear();
   onboardingStore.clear();
 }
 

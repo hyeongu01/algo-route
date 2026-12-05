@@ -3,7 +3,7 @@
 - plan: auth
 - integration-branch: feat/auth
 - schemas: api.schema.d.ts @ ebea8cf (2026-12-05, 백엔드 로컬 커밋 44d1410 — 아직 미푸시), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
-- status: draft
+- status: done
 
 ## 목표
 
@@ -71,7 +71,7 @@
 | T1 | 로그인·회원가입 화면 Google OIDC로 교체 | 2 | T0 | - | feat/auth-t1-login-signup | done |
 | T2 | 헤더·메뉴·CTA 세션 연동과 로그아웃 | 2 | T0 | - | feat/auth-t2-session-ui | done |
 | T3 | 설정 > 계정 탭: 로그인 수단 연동/해제 | 2 | T0 | - | feat/auth-t3-account-settings | done |
-| T4 | 목업 프로필 저장소 제거 | 3 | T1, T2 | - | feat/auth-t4-cleanup | todo |
+| T4 | 목업 프로필 저장소 제거 | 3 | T1, T2 | - | feat/auth-t4-cleanup | done |
 
 ### T0 — 기반: 프록시, API 클라이언트, 타입, 세션 훅
 

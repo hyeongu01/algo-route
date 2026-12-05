@@ -58,9 +58,9 @@
 
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/2 |
+| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/2 (답변: 백엔드 구현 완료, 배포 대기) |
 | BR-2 | 목록 상태별 개수, 맵기 범위·태그 OR 필터 | - (T1·T2는 임시 처리) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/3 |
-| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/4 |
+| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/4 (closed — 범위는 Swagger JSON에 있음, 생성 타입 한계) |
 
 ## 작업 목록
 
@@ -140,7 +140,12 @@
   - `src/components/AttemptHistory.tsx`
   - `src/components/AttemptDetail.tsx`
 - reads: `src/lib/records.ts`, `src/lib/solution.ts`, `src/lib/api/problems.ts`, `src/lib/auth/client.ts`
-- endpoints: (BR-1에서 생길) `POST /api/v1/problems/{platform}/{externalId}/attempts`, `paths["/api/v1/problems/{platform}/{externalId}"]["get"]`의 `my.attempts`
+- endpoints: `POST /api/v1/problems/{platform}/{externalId}/attempts` (BR-1 답변, 배포 후 스키마 생성 필요), `paths["/api/v1/problems/{platform}/{externalId}"]["get"]`의 `my.attempts`
+- BR-1 답변 요약 (이슈 #2, 2026-12-05):
+  - body `{ result: "solved"|"failed"; language: "java"|"python"|"cpp"|"javascript"; code: string (1~50,000자); memo?: string (≤2,000, 기본 ""); seconds?: number|null (정수 0~86400); blocker?: string|null (≤500, trim, 빈 문자열→null) }`
+  - `201 → SuccessResponse & { data: AttemptResponse }`, `400`(error.details), `401`, `404`
+  - 저장 즉시 목록·상세 `my.*`와 목록 `status` 필터에 반영 → T3에서 목록 상태 필터를 서버 `status` 파라미터로 전환 (결정 사항 3 해제)
+  - 삭제·내 기록 목록 API는 없음
 - steps:
   1. 로그인 상태면 풀이 저장을 API로, 이력은 상세의 `my.attempts`로. 비로그인이면 지금처럼 localStorage.
   2. 로컬 기록 이전(로그인 후 로컬 기록을 서버로 올릴지)은 BR-1 답변을 보고 정한다.

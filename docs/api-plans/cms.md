@@ -3,7 +3,7 @@
 - plan: cms
 - integration-branch: feat/cms
 - schemas: api.schema.d.ts @ 162217e, cms.schema.d.ts @ fc0d659 (2026-12-06, 로컬 백엔드)
-- status: draft
+- status: done
 
 ## 목표
 
@@ -86,7 +86,7 @@
 | T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | done |
 | T4 | 태그 관리 | 2 | T0 | - | feat/cms-t4-tags | done |
 | T5 | 개요를 API 수치로 | 2 | T0 | - | feat/cms-t5-overview | done |
-| T6 | 난이도 감사를 투표 API로 | 3 | T5 | - | feat/cms-t6-difficulty | todo |
+| T6 | 난이도 감사를 투표 API로 | 3 | T5 | - | feat/cms-t6-difficulty | done |
 
 ### T0 — 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화
 

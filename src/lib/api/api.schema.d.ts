@@ -173,7 +173,28 @@ export interface paths {
          * 풀이 기록 저장
          * @description 저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
          */
-        post: operations["ProblemAttemptsController_create"];
+        post: operations["MyProblemController_createAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/problems/{platform}/{externalId}/spice-vote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * 체감 맵기 투표
+         * @description 풀이 기록(통과·실패 모두)이 있는 문제에만 투표할 수 있다. 다시 보내면 덮어쓴다.
+         *     투표하면 목록·상세의 my.myVote 에 바로 반영된다.
+         */
+        put: operations["MyProblemController_voteSpice"];
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -216,12 +237,12 @@ export interface components {
              */
             code?: string;
             /**
-             * @description 추가 정보. 입력값 검증 실패면 항목별 메시지 배열
+             * @description 입력값 검증 실패일 때만 있다. 항목별 메시지 배열
              * @example [
              *       "email must be an email"
              *     ]
              */
-            details?: Record<string, never>;
+            details?: string[];
         };
         ErrorResponse: {
             /**
@@ -386,6 +407,11 @@ export interface components {
             /** @example 해시 */
             category?: string;
         };
+        /**
+         * @description 내 체감 맵기 투표. 투표하지 않았으면 null
+         * @enum {string}
+         */
+        SpiceVoteValue: "easier" | "fit" | "harder";
         MyProblemStatusResponse: {
             /**
              * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
@@ -396,6 +422,8 @@ export interface components {
             attemptCount: number;
             /** @description 마지막 풀이 시각. 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
+            /** @description 내 체감 맵기 투표. 투표하지 않았으면 null */
+            myVote: components["schemas"]["SpiceVoteValue"] | null;
         };
         ProblemListItemResponse: {
             /** @description 문제 id (ULID) */
@@ -450,6 +478,8 @@ export interface components {
             attemptCount: number;
             /** @description 마지막 풀이 시각. 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
+            /** @description 내 체감 맵기 투표. 투표하지 않았으면 null */
+            myVote: components["schemas"]["SpiceVoteValue"] | null;
             /** @description 풀이 기록, 최신순 */
             attempts: components["schemas"]["AttemptResponse"][];
         };
@@ -498,6 +528,13 @@ export interface components {
             seconds?: number | null;
             /** @description 실패했을 때 막힌 지점 (예: "시간 초과"). 빈 문자열이면 null */
             blocker?: string | null;
+        };
+        SpiceVoteResponse: {
+            vote: components["schemas"]["SpiceVoteValue"];
+        };
+        SpiceVoteBody: {
+            /** @description easier: 덜 매웠다, fit: 적당했다, harder: 더 매웠다 */
+            vote: components["schemas"]["SpiceVoteValue"];
         };
         TagWithCountResponse: {
             /**
@@ -761,13 +798,13 @@ export interface operations {
                 page?: number;
                 /** @description 페이지 크기 */
                 size?: number;
-                platform?: components["schemas"]["Platform"];
-                /** @description 제목 검색 (부분 일치, 대소문자 무시) */
-                q?: string;
                 /** @description 태그 slug (tags=dp&tags=greedy 또는 tags=dp,greedy). 여러 개일 때 맞추는 방식은 tagsMatch */
                 tags?: string[];
                 /** @description all: tags 를 모두 가진 문제, any: 하나라도 가진 문제 */
                 tagsMatch?: "all" | "any";
+                platform?: components["schemas"]["Platform"];
+                /** @description 제목 검색 (부분 일치, 대소문자 무시) */
+                q?: string;
                 /** @description 맵기 이상 (포함) */
                 spiceMin?: number;
                 /** @description 맵기 이하 (포함). spiceMin 보다 작으면 결과가 비어 있다 */
@@ -830,12 +867,12 @@ export interface operations {
             };
         };
     };
-    ProblemAttemptsController_create: {
+    MyProblemController_createAttempt: {
         parameters: {
             query?: never;
             header?: never;
             path: {
-                platform: components["schemas"]["Platform"];
+                platform: "programmers" | "leetcode";
                 /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
                 externalId: string;
             };
@@ -868,6 +905,71 @@ export interface operations {
             };
             /** @description 로그인 세션이 없거나 만료됨 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 문제 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyProblemController_voteSpice: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "programmers" | "leetcode";
+                /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
+                externalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SpiceVoteBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["SpiceVoteResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 풀이 기록이 없음 (error.code: no_attempts) */
+            403: {
                 headers: {
                     [name: string]: unknown;
                 };

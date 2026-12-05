@@ -61,7 +61,7 @@
 
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | `redirectTo` 허용 규칙을 스펙(description)에 명시 — 답변 받음, 백엔드 푸시 대기 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/1 |
+| BR-1 | `redirectTo` 허용 규칙을 스펙(description)에 명시 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/1 (closed) |
 
 ## 작업 목록
 

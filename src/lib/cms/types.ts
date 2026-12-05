@@ -18,6 +18,10 @@ export type UpdateTagBody = Schemas["UpdateTagBody"];
 export type CmsProblemListQuery = NonNullable<paths["/cms/v1/problems"]["get"]["parameters"]["query"]>;
 export type CmsProblemSort = NonNullable<CmsProblemListQuery["sort"]>;
 
+export type CmsSpiceAuditItem = Schemas["SpiceAuditItemResponse"];
+export type CmsSpiceVerdict = CmsSpiceAuditItem["verdict"];
+export type CmsSpiceAuditQuery = NonNullable<paths["/cms/v1/problems/spice-audit"]["get"]["parameters"]["query"]>;
+
 export type CmsError = { status?: number; code?: string; details: string[] };
 
 function isRecord(v: unknown): v is Record<string, unknown> {

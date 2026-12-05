@@ -105,7 +105,7 @@ If there are backend requests:
    - 이유: <why the frontend can't reasonably work around it>
    ```
 
-2. Backend repos: api → `hyeongu01/algo-route-be-nestjs` (public — read its source with `curl` on raw.githubusercontent.com to confirm behavior the spec doesn't document), cms → `<BACKEND_CMS_REPO>`. If a placeholder is still unfilled, ask the user for `owner/repo` once and then replace it in this SKILL.md so future runs don't ask again.
+2. Backend repos: api → `hyeongu01/algo-route-be-nestjs` (public — read its source with `curl` on raw.githubusercontent.com to confirm behavior the spec doesn't document), cms → same repo `hyeongu01/algo-route-be-nestjs` (`src/module/cms`). If a placeholder is still unfilled, ask the user for `owner/repo` once and then replace it in this SKILL.md so future runs don't ask again.
 3. Filing an issue is visible to the backend team, so show the drafts and get the user's OK before creating them. Then, per request:
    `gh issue create --repo <owner/repo> --title "[FE 요청] <title>" --body-file <tmp file>`
    Body = the draft section plus a line pointing at the plan file path in this repo.

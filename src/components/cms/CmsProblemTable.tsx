@@ -59,7 +59,8 @@ function readQuery(sp: URLSearchParams): Required<Pick<CmsProblemListQuery, "pag
   const q = sp.get("q")?.trim() || undefined;
   const tag = sp.get("tag") || undefined;
   const incomplete = sp.get("incomplete") === "true" ? true : undefined;
-  return { page, size: PAGE_SIZE, sort, platform, q, tag, incomplete };
+  // 화면은 태그 하나만 고른다 (URL `tag`). API는 `tags` 배열 + `tagsMatch` (기본 all).
+  return { page, size: PAGE_SIZE, sort, platform, q, tags: tag ? [tag] : undefined, incomplete };
 }
 
 function toSpice(n: number): Spice {
@@ -83,6 +84,7 @@ export default function CmsProblemTable() {
   const pathname = usePathname();
   const searchParams = useSearchParams();
   const query = useMemo(() => readQuery(new URLSearchParams(searchParams.toString())), [searchParams]);
+  const selectedTag = query.tags?.[0];
 
   /** 쿼리를 바꿔 URL을 교체한다. 필터가 바뀌면 page는 1로. */
   const replaceQuery = useCallback(
@@ -228,15 +230,15 @@ export default function CmsProblemTable() {
         </select>
         <select
           aria-label="태그"
-          value={query.tag ?? ""}
+          value={selectedTag ?? ""}
           onChange={(e) => replaceQuery({ tag: e.target.value || undefined })}
           className={selectClass}
           disabled={tags === null}
         >
           <option value="">모든 태그</option>
           {/* URL의 tag가 목록에 없어도 선택 상태를 보여준다 */}
-          {query.tag && tags && !tags.some((t) => t.slug === query.tag) && (
-            <option value={query.tag}>{query.tag}</option>
+          {selectedTag && tags && !tags.some((t) => t.slug === selectedTag) && (
+            <option value={selectedTag}>{selectedTag}</option>
           )}
           {tags?.map((t) => (
             <option key={t.id} value={t.slug}>

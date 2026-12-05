@@ -86,7 +86,7 @@
 | T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | done |
 | T4 | 태그 관리 | 2 | T0 | - | feat/cms-t4-tags | done |
 | T5 | 개요를 API 수치로 | 2 | T0 | - | feat/cms-t5-overview | done |
-| T6 | 난이도 감사를 투표 API로 | 2 | T0 | BR-1 | feat/cms-t6-difficulty | blocked |
+| T6 | 난이도 감사를 투표 API로 | 2 | T0 | BR-1 | feat/cms-t6-difficulty | todo |
 
 ### T0 — 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화
 

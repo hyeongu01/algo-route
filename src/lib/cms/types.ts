@@ -35,7 +35,7 @@ export function cmsErrorOf(error: unknown, response?: Response): CmsError {
   const detail = isRecord(body?.error) ? body.error : undefined;
   const code = typeof detail?.code === "string" ? detail.code : undefined;
 
-  // TODO(BR-2): 스펙은 details를 Record<string, never>로 두지만 실제는 string[] (검증 메시지 목록).
+  // details는 검증 실패 시 string[] (BR-2 #6 반영). 예상 밖 형태도 문자열로 바꿔 보여준다.
   const raw: unknown = detail?.details;
   let details: string[] = [];
   if (Array.isArray(raw)) details = raw.map((d) => String(d));

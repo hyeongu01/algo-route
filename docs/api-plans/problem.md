@@ -4,7 +4,7 @@
 - integration-branch: feat/problem
 - base-branch: feat/auth (auth의 rewrite 프록시·`api` 클라이언트·`useSession`·`src/lib/api/types.ts`가 필요. `feat/auth`가 main에 머지됐으면 main)
 - schemas: api.schema.d.ts @ 162217e (2026-12-06, 로컬 백엔드), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
-- status: done
+- status: merged
 
 ## 목표
 

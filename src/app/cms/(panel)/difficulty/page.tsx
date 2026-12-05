@@ -1,6 +1,9 @@
 import { Card, PlatformBadge, SpiceBadge, Stat } from "@/components/ui";
 import { AUDIT_RULE, spiceAudit, type Verdict } from "@/lib/analysis";
 
+// CmsGate가 세션 확인 전까지 화면을 막으므로 instant-navigation 검증에서 뺀다 ((panel)/layout.tsx 참고).
+export const instant = false;
+
 const VERDICT: Record<Verdict, { label: string; chip: string; order: number }> = {
   raise: { label: "맵기 상향 검토", chip: "bg-red-100 text-red-700", order: 0 },
   lower: { label: "맵기 하향 검토", chip: "bg-sky-100 text-sky-700", order: 1 },

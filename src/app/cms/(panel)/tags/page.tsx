@@ -1,5 +1,8 @@
 import CmsTagManager from "@/components/cms/CmsTagManager";
 
+// CmsGate가 세션 확인 전까지 화면을 막으므로 instant-navigation 검증에서 뺀다 ((panel)/layout.tsx 참고).
+export const instant = false;
+
 export default function CmsTagsPage() {
   return (
     <div className="space-y-6">

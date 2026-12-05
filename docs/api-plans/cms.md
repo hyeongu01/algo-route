@@ -80,7 +80,7 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화 | 1 | - | - | feat/cms-t0-foundation | todo |
+| T0 | 기반: /cms 이전, 프록시, CMS 세션·게이트·에러·캐시 무효화 | 1 | - | - | feat/cms-t0-foundation | done |
 | T1 | CMS 로그인·2차 확인 화면 | 2 | T0 | - | feat/cms-t1-login | todo |
 | T2 | 문제 목록·삭제 | 2 | T0 | - | feat/cms-t2-problem-list | todo |
 | T3 | 문제 등록·수정 폼 | 2 | T0 | - | feat/cms-t3-problem-form | todo |

@@ -1,0 +1,77 @@
+// 문제 API 타입·변환 (브라우저·서버 공용).
+// API 응답 → 화면 도메인 타입(Problem) 변환은 toProblem() 한 곳에서만 한다.
+import { api } from "./client";
+import { toDate } from "./types";
+import type { components, operations } from "./api.schema";
+import type { Problem, Spice } from "@/lib/types";
+
+type Schemas = components["schemas"];
+
+export type ProblemListItem = Schemas["ProblemListItemResponse"];
+export type ProblemDetail = Schemas["ProblemDetailResponse"];
+export type ProblemListQuery = NonNullable<operations["ProblemsController_list"]["parameters"]["query"]>;
+export type ApiPlatform = Schemas["Platform"];
+export type PaginationResponse = Schemas["PaginationResponse"];
+
+const PLATFORMS: readonly ApiPlatform[] = ["leetcode", "programmers"];
+
+function isApiPlatform(v: string): v is ApiPlatform {
+  return (PLATFORMS as readonly string[]).includes(v);
+}
+
+/** 스펙상 number(1~5 미명시, BR-3) → 1~5로 clamp. */
+function toSpice(n: number): Spice {
+  if (!Number.isFinite(n)) return 1;
+  return Math.min(5, Math.max(1, Math.round(n))) as Spice;
+}
+
+/** API 응답 → Problem. `my`가 없으면(비로그인) unsolved/0/"". */
+export function toProblem(item: ProblemListItem | ProblemDetail): Problem {
+  const my = item.my;
+  const lastDate = my?.lastAttemptedAt ? toDate(my.lastAttemptedAt).toISOString().slice(0, 10) : "";
+  return {
+    id: `${item.platform}:${item.externalId}`,
+    platform: item.platform,
+    title: item.title,
+    url: item.url,
+    tags: item.tags.map((t) => t.slug),
+    spice: toSpice(item.spice),
+    status: my?.status ?? "unsolved",
+    attempts: my?.attemptCount ?? 0,
+    // firstDate는 API에 없으므로 lastDate와 같게 둔다.
+    firstDate: lastDate,
+    lastDate,
+  };
+}
+
+/** "leetcode:move-zeroes" → { platform: "leetcode", externalId: "move-zeroes" }. 알 수 없는 플랫폼·빈 id면 null. */
+export function splitProblemId(id: string): { platform: ApiPlatform; externalId: string } | null {
+  const i = id.indexOf(":");
+  if (i < 0) return null;
+  const platform = id.slice(0, i);
+  const externalId = id.slice(i + 1);
+  if (!isApiPlatform(platform) || !externalId) return null;
+  return { platform, externalId };
+}
+
+/** 에러 응답 본문(ErrorResponse 등)에서 메시지를 뽑는다. */
+export function apiErrorMessage(error: unknown, response: Response | undefined, what: string): string {
+  const message =
+    error && typeof error === "object" && "message" in error && typeof error.message === "string"
+      ? error.message
+      : undefined;
+  const status = response ? ` ${response.status}` : "";
+  return `[problems] ${what} failed${status}${message ? `: ${message}` : ""}`;
+}
+
+/**
+ * 문제 목록 한 페이지 (브라우저 호출용 — same-origin rewrite로 쿠키가 붙어 `my`가 채워진다).
+ * 실패(네트워크·비 2xx) 시 Error를 throw한다.
+ */
+export async function fetchProblemPage(
+  query: ProblemListQuery,
+): Promise<{ items: Problem[]; pagination: PaginationResponse }> {
+  const { data, error, response } = await api.GET("/api/v1/problems", { params: { query } });
+  if (!data) throw new Error(apiErrorMessage(error, response, "GET /api/v1/problems"));
+  return { items: data.data.map(toProblem), pagination: data.pagination };
+}

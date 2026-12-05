@@ -6,19 +6,8 @@ import QnaLink from "@/components/QnaLink";
 import ProblemSummary from "@/components/ProblemSummary";
 import ProblemWorkspace from "@/components/ProblemWorkspace";
 import { splitProblemId } from "@/lib/api/problems";
-import { getProblemDetail, getWarmupCandidates } from "@/lib/api/problems.server";
-import type { Problem } from "@/lib/types";
+import { getProblemDetail, getWarmups } from "@/lib/api/problems.server";
 import { idFromSlug } from "@/lib/slug";
-
-/** 못 풀었을 때 권하는 워밍업: 태그가 겹치고 더 순한 문제 (안 푼/못 푼 우선 → 겹치는 태그 많은 순 → 맵기 높은 순, 3개). */
-function pickRelated(problem: Problem, candidates: Problem[]): Problem[] {
-  // 서버 캐시 데이터라 `my`가 없어 후보는 모두 unsolved로 온다 — 정렬 규칙은 그대로 둔다.
-  const overlap = (p: Problem) => p.tags.filter((t) => problem.tags.includes(t)).length;
-  return candidates
-    .filter((p) => p.id !== problem.id && p.spice < problem.spice && overlap(p) > 0)
-    .sort((a, b) => Number(a.status === "solved") - Number(b.status === "solved") || overlap(b) - overlap(a) || b.spice - a.spice)
-    .slice(0, 3);
-}
 
 // params는 <Suspense> 안에서 await한다 (결정 사항 6, ISR with Cache Components).
 async function ProblemDetailContent({ params }: Pick<PageProps<"/problems/[id]">, "params">) {
@@ -28,7 +17,7 @@ async function ProblemDetailContent({ params }: Pick<PageProps<"/problems/[id]">
   const detail = await getProblemDetail(key.platform, key.externalId);
   if (!detail) notFound();
   const { problem, summary, constraints } = detail;
-  const related = pickRelated(problem, await getWarmupCandidates());
+  const related = await getWarmups(detail.apiId, problem.tags, problem.spice);
 
   return (
     <div className="grid gap-6 lg:grid-cols-[17rem_minmax(0,1fr)] lg:items-start">

@@ -7,9 +7,6 @@ import { splitProblemId } from "@/lib/api/problems";
 import { getProblemDetail } from "@/lib/api/problems.server";
 import { idFromSlug, problemHref } from "@/lib/slug";
 
-// [id]/page.tsx와 같은 이유 (Nav의 usePathname이 <Suspense> 밖). TODO: 레이아웃에서 <Nav />를 <Suspense>로 감싸면 제거.
-export const instant = false;
-
 // params는 <Suspense> 안에서 await한다 (결정 사항 6). 게시판(QnaPage → ProblemBoard)은 목업 그대로.
 async function QnaContent({ params }: Pick<PageProps<"/problems/[id]/qna">, "params">) {
   const { id } = await params;

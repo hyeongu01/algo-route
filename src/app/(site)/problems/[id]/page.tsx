@@ -10,11 +10,6 @@ import { getProblemDetail, getWarmupCandidates } from "@/lib/api/problems.server
 import type { Problem } from "@/lib/types";
 import { idFromSlug } from "@/lib/slug";
 
-// generateStaticParams가 없어 [id]의 App Shell을 URL 없이 prerender하는데, (site) 레이아웃의 Nav가
-// usePathname()을 <Suspense> 밖에서 읽어 빌드가 막힌다. Nav를 고치기 전까지 이 라우트는 blocking 허용.
-// TODO: 레이아웃에서 <Nav />를 <Suspense>로 감싸면 제거.
-export const instant = false;
-
 /** 못 풀었을 때 권하는 워밍업: 태그가 겹치고 더 순한 문제 (안 푼/못 푼 우선 → 겹치는 태그 많은 순 → 맵기 높은 순, 3개). */
 function pickRelated(problem: Problem, candidates: Problem[]): Problem[] {
   // 서버 캐시 데이터라 `my`가 없어 후보는 모두 unsolved로 온다 — 정렬 규칙은 그대로 둔다.

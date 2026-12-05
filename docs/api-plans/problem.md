@@ -66,7 +66,7 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 문제 API 타입·변환·조회 함수 | 1 | - | - | feat/problem-t0-foundation | todo |
+| T0 | 기반: 문제 API 타입·변환·조회 함수 | 1 | - | - | feat/problem-t0-foundation | done |
 | T1 | 문제 목록 API 연동 | 2 | T0 | - | feat/problem-t1-list | todo |
 | T2 | 문제 상세·Q&A 페이지 API 연동 | 2 | T0 | - | feat/problem-t2-detail | todo |
 | T3 | 풀이 기록 저장·이력 API 연동 | 2 | T0 | BR-1 | feat/problem-t3-attempts | todo |

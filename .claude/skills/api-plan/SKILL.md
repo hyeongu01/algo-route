@@ -57,7 +57,7 @@ Write `docs/api-plans/<plan-name>.md` using exactly this template (the implement
 
 - plan: <plan-name>
 - integration-branch: feat/<plan-name>
-- base-branch: <only if it must build on an unmerged branch, e.g. feat/auth; omit for main>
+- base-branch: <only if it must build on a branch not yet merged into develop, e.g. feat/auth; omit for develop>
 - schemas: api.schema.d.ts @ <short hash or date>, cms.schema.d.ts @ <...>
 - status: draft
 

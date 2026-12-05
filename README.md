@@ -74,12 +74,13 @@ Claude Code 스킬(`.claude/skills/api-plan`). 스키마와 현재 목업(`src/d
 Claude Code 스킬(`.claude/skills/api-implement`) + 작업자 서브에이전트(`.claude/agents/api-worker.md`).
 
 ```
-main
- └─ feat/<이름>                     ← 통합 브랜치
-     ├─ feat/<이름>/t0-foundation   ← wave 1 (단독)
-     ├─ feat/<이름>/t1-...          ┐
-     ├─ feat/<이름>/t2-...          ├ wave 2 (병렬, 각자 worktree)
-     └─ feat/<이름>/t3-...          ┘
+main                                ← 사람이 develop에서 PR로 반영
+ └─ develop                         ← 계획이 끝나면 스킬이 머지
+     └─ feat/<이름>                 ← 통합 브랜치
+         ├─ feat/<이름>-t0-foundation   ← wave 1 (단독)
+         ├─ feat/<이름>-t1-...          ┐
+         ├─ feat/<이름>-t2-...          ├ wave 2 (병렬, 각자 worktree)
+         └─ feat/<이름>-t3-...          ┘
 ```
 
 1. **사전 점검**: 작업 트리 깨끗한지, 같은 wave에 담당 파일 겹치는지, 이슈가 아직 열린 blocked 작업 제외
@@ -87,18 +88,19 @@ main
 3. **머지**: wave가 끝나면 성공한 브랜치를 `feat/<이름>`에 `--no-ff` 머지 → `tsc` / `lint` / `build` 확인
    - 단순 충돌은 해결, 설계 판단이 필요한 충돌은 중단하고 사용자에게 질문
    - 실패한 작업은 머지하지 않고 계획 문서에 상태 기록
-4. 다음 wave 반복, 끝나면 작업별 결과표 보고
+4. 다음 wave 반복
+5. **develop 머지**: 계획의 모든 작업이 done이면 `feat/<이름>`을 `develop`에 `--no-ff` 머지하고 다시 검증 (푸시 X). 막힌 작업이 남아 있으면 머지하지 않음
 
 특정 작업만 실행: `/api-implement problems-api T2 T3`
 
 ### 5. 마무리 (사람)
 
-`feat/<이름>` → `main`은 자동으로 하지 않습니다.
+푸시와 `develop` → `main` 반영은 자동으로 하지 않습니다.
 
 ```bash
-git log main..feat/<이름>     # 변경 확인
-git push -u origin feat/<이름>
-gh pr create --base main
+git log main..develop        # 변경 확인
+git push origin develop
+gh pr create --base main --head develop
 ```
 
 PR을 올린 뒤 `/steward`로 CI 실패·리뷰 코멘트 대응을 맡길 수 있습니다.

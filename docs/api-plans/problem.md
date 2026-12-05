@@ -3,8 +3,8 @@
 - plan: problem
 - integration-branch: feat/problem
 - base-branch: feat/auth (auth의 rewrite 프록시·`api` 클라이언트·`useSession`·`src/lib/api/types.ts`가 필요. `feat/auth`가 main에 머지됐으면 main)
-- schemas: api.schema.d.ts @ 96a26b4 (2026-12-05), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
-- status: draft
+- schemas: api.schema.d.ts @ 162217e (2026-12-06, 로컬 백엔드), cms.schema.d.ts @ 77c4aff (빈 스펙, 이번 범위 아님)
+- status: done
 
 ## 목표
 
@@ -58,18 +58,19 @@
 
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/2 |
-| BR-2 | 목록 상태별 개수, 맵기 범위·태그 OR 필터 | - (T1·T2는 임시 처리) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/3 |
-| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/4 |
+| BR-1 | 풀이 기록 저장 API (`POST .../attempts`) | T3 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/2 (답변 받음, 로컬 백엔드에 반영 — T3) |
+| BR-2 | 목록 상태별 개수, 맵기 범위·태그 OR 필터 | T4 | https://github.com/hyeongu01/algo-route-be-nestjs/issues/3 (답변: 필터 추가, 개수는 status별 size=1 요청) |
+| BR-3 | 스펙 보완: `size` 최대값과 400 응답, `spice` 범위 | - (문서화) | https://github.com/hyeongu01/algo-route-be-nestjs/issues/4 (closed — 범위는 Swagger JSON에 있음, 생성 타입 한계) |
 
 ## 작업 목록
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 문제 API 타입·변환·조회 함수 | 1 | - | - | feat/problem-t0-foundation | todo |
-| T1 | 문제 목록 API 연동 | 2 | T0 | - | feat/problem-t1-list | todo |
-| T2 | 문제 상세·Q&A 페이지 API 연동 | 2 | T0 | - | feat/problem-t2-detail | todo |
-| T3 | 풀이 기록 저장·이력 API 연동 | 2 | T0 | BR-1 | feat/problem-t3-attempts | todo |
+| T0 | 기반: 문제 API 타입·변환·조회 함수 | 1 | - | - | feat/problem-t0-foundation | done |
+| T1 | 문제 목록 API 연동 | 2 | T0 | - | feat/problem-t1-list | done |
+| T2 | 문제 상세·Q&A 페이지 API 연동 | 2 | T0 | - | feat/problem-t2-detail | done |
+| T3 | 풀이 기록 저장·이력 API 연동 | 3 | T1, T2 | - | feat/problem-t3-attempts | done |
+| T4 | 워밍업 추천을 API 필터로 교체 | 3 | T2 | - | feat/problem-t4-warmup | done |
 
 ### T0 — 기반: 문제 API 타입·변환·조회 함수
 
@@ -136,18 +137,50 @@
 ### T3 — 풀이 기록 저장·이력 API 연동
 
 - owns:
+  - `src/lib/api/attempts.ts` (new)
   - `src/components/ProblemWorkspace.tsx`
   - `src/components/AttemptHistory.tsx`
   - `src/components/AttemptDetail.tsx`
-- reads: `src/lib/records.ts`, `src/lib/solution.ts`, `src/lib/api/problems.ts`, `src/lib/auth/client.ts`
-- endpoints: (BR-1에서 생길) `POST /api/v1/problems/{platform}/{externalId}/attempts`, `paths["/api/v1/problems/{platform}/{externalId}"]["get"]`의 `my.attempts`
+  - `src/components/ProblemExplorer.tsx`
+- reads: `src/lib/records.ts`, `src/lib/solution.ts`, `src/lib/api/problems.ts`, `src/lib/api/types.ts`, `src/lib/api/client.ts`, `src/lib/auth/client.ts`, `src/lib/api/tags.client.tsx`
+- endpoints: `paths["/api/v1/problems/{platform}/{externalId}/attempts"]["post"]` (`CreateAttemptBody` → 201 `AttemptResponse`, 400/401/404), `paths["/api/v1/problems/{platform}/{externalId}"]["get"]` (브라우저에서 쿠키와 함께 → `my.attempts`), `paths["/api/v1/problems"]["get"]` (`status` 필터, 상태별 개수)
+- BR-1 답변 요약 (이슈 #2): `code` 1~50,000자, `memo?` ≤2,000(기본 ""), `seconds?` 정수 0~86400 또는 null, `blocker?` ≤500(빈 문자열→null). 저장 즉시 목록·상세의 `my.*`와 목록 `status` 필터에 반영. 삭제·"내 기록 전체" API는 없음.
 - steps:
-  1. 로그인 상태면 풀이 저장을 API로, 이력은 상세의 `my.attempts`로. 비로그인이면 지금처럼 localStorage.
-  2. 로컬 기록 이전(로그인 후 로컬 기록을 서버로 올릴지)은 BR-1 답변을 보고 정한다.
-  3. 상세 계획은 BR-1 반영 후 `/api-plan problem`을 다시 돌려 이 섹션을 갱신한다.
+  1. `src/lib/api/attempts.ts` (`"use client"`):
+     - `toSolveRecord(a: AttemptResponse, problem: Problem): SolveRecord` — `status = result`, `lang = language`, `at = toDate(createdAt).toISOString()`, `seconds ?? 0`, `blocker ?? undefined`, `analysis`는 `result === "solved"`이고 `seconds`가 있으면 `analyze(code, seconds, problem.spice, problem.tags, language)`로 계산, 아니면 `null`.
+     - `useProblemAttempts(problem: Problem): { attempts: SolveRecord[]; loading: boolean; save(r: SolveRecord): Promise<void> }` — `useSession()`이
+       - authenticated: `api.GET("/api/v1/problems/{platform}/{externalId}")`(브라우저, 쿠키 포함)의 `my.attempts`를 `toSolveRecord`로. `save`는 `api.POST(".../attempts", { body })` 성공 후 다시 조회. **로컬 `saveRecord(r)`도 같이 호출**한다 (마이페이지·추천은 아직 로컬 기록을 읽기 때문 — `// TODO: 내 기록 API가 생기면 로컬 쓰기 제거`).
+       - anonymous: 지금처럼 `useAttempts(problem.id)` / `saveRecord`.
+       - loading: 빈 목록 + `loading: true`.
+     - 400이면 `error.details`를 모아 `Error`로 throw, 401이면 `refreshSession()` 후 throw ("다시 로그인해주세요").
+     - 요청 body 변환은 이 파일 한 곳: `blocker`는 failed일 때만, `seconds`는 정수로 반올림해 0~86400으로 자른다.
+  2. `ProblemWorkspace`: `saveRecord` 직접 호출 → `useProblemAttempts(problem).save`. 저장 중 버튼 비활성화, 실패 시 메시지 표시(입력값 유지). 태그 표시를 `useTagNames()`로 (TagNamesProvider가 없으면 slug가 그대로 나오므로 안전). props 모양은 유지.
+  3. `AttemptHistory`: `useAttempts(problem.id)` → `useProblemAttempts(problem).attempts`. 로딩 표시.
+  4. `AttemptDetail`: `SolveRecord`를 그대로 받으므로 변경이 없으면 건드리지 않아도 된다 (필요할 때만 수정).
+  5. `ProblemExplorer` (결정 사항 3·5 해제, 로그인 시에만):
+     - 상태 필터를 서버 `status` 파라미터로 보내고, 항목 상태는 서버 `my`를 쓴다 (로컬 덮어쓰기 안 함).
+     - 상태별 개수: 현재 필터(플랫폼·태그·검색)로 `status`별 `size=1` 요청 3개를 병렬로 보내 `pagination.total`을 pill에 표시 (이슈 #3 답변의 방식).
+     - 비로그인이면 지금 동작 그대로 (로컬 병합 + 클라이언트 필터, 숫자 숨김).
 - done-when:
-  - BR-1 반영 후 확정
-- blocked: BR-1
+  - `npx tsc --noEmit`, `npm run lint`, `npm run build` 통과
+  - `ProblemWorkspace`·`AttemptHistory`에서 `@/lib/records`를 직접 import하지 않음 (`attempts.ts` 경유)
+  - 비로그인: 풀이 저장·이력이 지금처럼 localStorage로 동작
+  - 로그인 상태 확인은 사람이 해야 함 (Google 로그인) — 대신 `POST .../attempts`를 쿠키 없이 호출해 401, 잘못된 body로 400 `error.details` 형식을 확인해 보고
+
+### T4 — 워밍업 추천을 API 필터로 교체
+
+- owns:
+  - `src/lib/api/problems.server.ts`
+  - `src/app/(site)/problems/[id]/page.tsx`
+- reads: `src/lib/api/problems.ts`, `src/lib/api/api.schema.d.ts`, 이슈 #3 답변
+- endpoints: `paths["/api/v1/problems"]["get"]` (`tags`, `tagsMatch=any`, `spiceMax`, `exclude`, `size`, `sort`)
+- steps:
+  1. `getProblemDetail`의 반환에 API 문제 id(ULID) `apiId`를 추가 (`exclude`에 필요 — `Problem.id`는 `platform:externalId`라 쓸 수 없음).
+  2. `getWarmupCandidates()`를 `getWarmups(apiId: string, tags: string[], spice: number): Promise<Problem[]>`로 교체 — `'use cache'`, `cacheLife("hours")`, `cacheTag("problems")`. `spice <= 1`이거나 `tags`가 비면 `[]`. 그 외 `GET /problems?tags=<tags>&tagsMatch=any&spiceMax=<spice-1>&exclude=<apiId>&sort=spice-desc&size=10` 후 겹치는 태그 수 많은 순 → 맵기 높은 순으로 3개. 실패 시 `[]` (`cacheLife("minutes")`). `TODO(BR-2)` 주석 제거.
+  3. `[id]/page.tsx`: `pickRelated`·`getWarmupCandidates` 제거 → `getWarmups(detail.apiId, problem.tags, problem.spice)`.
+- done-when:
+  - `npx tsc --noEmit`, `npm run lint`, `npm run build` 통과 (백엔드 없이도)
+  - 백엔드 실행 중: `/problems/leetcode_median-of-two-sorted-arrays`(맵기 5)에 워밍업 표시, 자기 자신 없음, 모두 맵기 ≤4; `/problems/leetcode_move-zeroes`(맵기 1)는 워밍업 없음 (보고에 확인 결과)
 
 ## 범위 밖 / 후속
 

@@ -1,7 +1,7 @@
 "use client";
 
 import AttemptDetail from "@/components/AttemptDetail";
-import { useAttempts } from "@/lib/records";
+import { useProblemAttempts } from "@/lib/api/attempts";
 import { fmtTime, LANGS } from "@/lib/solution";
 import type { Problem } from "@/lib/types";
 
@@ -13,14 +13,18 @@ const fmtDate = (iso: string) => {
 
 /** 왼쪽 사이드바용: 접힌 상태에서는 언어와 날짜만, 펼치면 메모/풀이/분석. */
 export default function AttemptHistory({ problem }: { problem: Problem }) {
-  const attempts = useAttempts(problem.id);
+  const { attempts, loading, error } = useProblemAttempts(problem);
 
   return (
     <aside className="rounded-xl border border-gray-200 bg-white p-4 shadow-sm">
       <h2 className="mb-2 text-sm font-semibold text-gray-500">
         내 풀이 내역{attempts.length ? ` (${attempts.length})` : ""}
       </h2>
-      {attempts.length === 0 ? (
+      {loading ? (
+        <p className="text-xs text-gray-400">기록을 불러오는 중…</p>
+      ) : error && attempts.length === 0 ? (
+        <p className="text-xs text-rose-500">기록을 불러오지 못했어요. 새로고침해 주세요.</p>
+      ) : attempts.length === 0 ? (
         <p className="text-xs leading-relaxed text-gray-400">
           {problem.status === "solved"
             ? `풀었지만(${problem.lastDate}) 이 앱에서 남긴 기록은 없어요. 다시 풀면 여기에 쌓입니다.`

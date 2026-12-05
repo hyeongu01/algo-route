@@ -22,13 +22,15 @@ The integration branch `feat/<plan>` is the end point. Merging it into `main`, p
    - Skip tasks with `status: done`. Skip tasks with `blocked-by` whose issue is still open (`gh issue view <url> --json state`), and report them.
 3. `git status` must be clean. If not, ask the user what to do with the changes rather than stashing silently.
 4. Create or reuse the integration branch:
-   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> main`.
+   - `git switch feat/<plan>` if it exists, else `git switch -c feat/<plan> <base>` where `<base>` is the plan's `base-branch` line if present (e.g. a plan that builds on another unmerged plan), otherwise `main`.
+
+Branch naming: task branches are `feat/<plan>-<tn-slug>`, not `feat/<plan>/<tn-slug>` — git can't create `feat/auth/x` while a branch `feat/auth` exists.
 
 ## Step 2 — Run waves
 
 For each wave in order:
 
-1. Make sure the main checkout is on `feat/<plan>` with the previous waves merged — worktrees branch off the current HEAD, so this is how each wave builds on the last.
+1. Make sure the main checkout is on `feat/<plan>` with the previous waves merged. Agent worktrees do **not** start from your current HEAD (they start from the default branch), so the worker must create its branch explicitly from `feat/<plan>` — that is what makes each wave build on the last.
 2. Spawn one `Agent` per task in the wave, all in the same message so they run in parallel:
    - `subagent_type: "api-worker"`, `isolation: "worktree"`, `description: "<plan> <Tn>"`.
    - Prompt (the worker has none of your context, so paste everything it needs):
@@ -36,7 +38,9 @@ For each wave in order:
      ```
      Plan file: docs/api-plans/<plan>.md (read the 결정 사항 section first)
      Task: <Tn> — <title>
-     Branch to create: feat/<plan>/<tn-slug>   (create it from the current HEAD, which is feat/<plan>)
+     Branch to create: feat/<plan>-<tn-slug>
+       → run `git switch -c feat/<plan>-<tn-slug> feat/<plan>` first (the worktree starts elsewhere)
+     Dev server port for this worker: <3011 + task number>  (3001 is the user's; parallel workers must not collide)
      <paste the full ### Tn section verbatim>
      Other tasks running in parallel own these files — do not edit them: <list>
      ```
@@ -48,7 +52,7 @@ For each wave in order:
 After every worker in the wave has returned, on `feat/<plan>` in the main checkout:
 
 1. For each successful task branch, in task-ID order:
-   `git merge --no-ff feat/<plan>/<tn-slug> -m "merge: <Tn> <title>"`
+   `git merge --no-ff feat/<plan>-<tn-slug> -m "merge: <Tn> <title>"`
 2. On conflict: if the resolution is mechanical (imports, adjacent edits), resolve it, keeping both sides' intent, and note it. If it needs a real design choice, `git merge --abort`, mark the task `conflict`, and ask the user.
 3. Verify the integrated result:
    - `npx tsc --noEmit`
@@ -57,7 +61,7 @@ After every worker in the wave has returned, on `feat/<plan>` in the main checko
 
    If something breaks, find which merge caused it. Fix small integration issues directly on `feat/<plan>` in their own commit (`fix(<plan>): ...`). If it's bigger, revert that merge commit and mark the task `failed` with the error.
 4. Update the plan file: set each task's status (`done` / `failed` / `conflict` / `blocked`), and commit it on `feat/<plan>` (`docs(<plan>): wave N 결과`).
-5. Remove worktrees that were merged (`git worktree list`, then `git worktree remove <path>`). Keep the task branches — they're cheap and useful for review.
+5. Remove worktrees that were merged (`git worktree list`, then `git worktree remove --force <path>` — `--force` because of the untracked `node_modules` clone) and delete their auto-created `worktree-agent-*` branches. Keep the task branches — they're cheap and useful for review. Remove worktrees before running lint on the integration branch, or make sure `.claude/worktrees/**` is in the eslint ignores.
 
 Then start the next wave.
 

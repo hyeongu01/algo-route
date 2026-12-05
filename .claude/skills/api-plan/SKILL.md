@@ -57,6 +57,7 @@ Write `docs/api-plans/<plan-name>.md` using exactly this template (the implement
 
 - plan: <plan-name>
 - integration-branch: feat/<plan-name>
+- base-branch: <only if it must build on an unmerged branch, e.g. feat/auth; omit for main>
 - schemas: api.schema.d.ts @ <short hash or date>, cms.schema.d.ts @ <...>
 - status: draft
 
@@ -75,7 +76,7 @@ Write `docs/api-plans/<plan-name>.md` using exactly this template (the implement
 
 ## 작업 목록
 | ID | 제목 | wave | depends | blocked-by | branch | status |
-| T0 | 기반: API 클라이언트 | 1 | - | - | feat/<plan-name>/t0-foundation | todo |
+| T0 | 기반: API 클라이언트 | 1 | - | - | feat/<plan-name>-t0-foundation | todo |
 
 ### T0 — <title>
 - owns: <exact file paths, new files marked (new)>

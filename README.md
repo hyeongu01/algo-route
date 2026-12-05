@@ -12,7 +12,7 @@ npm run dev                  # http://localhost:3001
 
 | 키 | 용도 |
 |---|---|
-| `NEXT_PUBLIC_API_URL` | api 서버 베이스 URL (런타임 호출) |
+| `API_ORIGIN` | api 서버 실제 주소 (서버 전용). 브라우저는 `/api/v1/*`를 Next rewrite로 이 주소에 프록시합니다. 로컬: `http://localhost:3000` |
 | `NEXT_PUBLIC_CMS_URL` | cms 서버 베이스 URL (런타임 호출) |
 | `API_OPENAPI_URL` | api 스웨거 JSON 스펙 URL (타입 생성용) |
 | `CMS_OPENAPI_URL` | cms 스웨거 JSON 스펙 URL (타입 생성용) |

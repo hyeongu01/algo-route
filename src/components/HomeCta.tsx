@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useProfile } from "@/lib/onboarding";
+import { useSession } from "@/lib/auth/client";
 
 /** 홈의 큰 행동 버튼. 로그인 상태에 따라 목적지가 바뀐다. */
 export default function HomeCta({ className = "" }: { className?: string }) {
-  const profile = useProfile();
+  const session = useSession();
   return (
     <div className={`flex flex-wrap items-center gap-3 ${className}`}>
-      {profile ? (
+      {session.status === "loading" ? (
+        <span aria-hidden className="h-12 w-56 animate-pulse rounded-lg bg-gray-100" />
+      ) : session.status === "authenticated" ? (
         <Link href="/recommend" className="rounded-lg bg-indigo-600 px-6 py-3 text-base font-semibold text-white shadow-sm hover:bg-indigo-700">
           오늘의 문제 추천 받기 →
         </Link>

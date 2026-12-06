@@ -31,21 +31,29 @@ Branch naming: task branches are `feat/<plan>-<tn-slug>`, not `feat/<plan>/<tn-s
 For each wave in order:
 
 1. Make sure the main checkout is on `feat/<plan>` with the previous waves merged. Agent worktrees do **not** start from your current HEAD (they start from the default branch), so the worker must create its branch explicitly from `feat/<plan>` — that is what makes each wave build on the last.
-2. Spawn one `Agent` per task in the wave, all in the same message so they run in parallel:
-   - `subagent_type: "api-worker"`, `isolation: "worktree"`, `description: "<plan> <Tn>"`.
-   - Prompt (the worker has none of your context, so paste everything it needs):
+2. Decide how many workers the wave needs. Every worker pays a fixed cost (it starts cold and re-reads its setup), measured at roughly 30k+ tokens even for a two-file task, so parallelism buys time, not tokens:
+   - Run tasks in parallel only when the wave has **two or more substantial tasks** (a page/feature with several files or real logic).
+   - Bundle small tasks (one or two files, mostly UI wiring) of the same wave into **one worker** that does them in task-ID order, one branch and one commit per task. Their `owns` lists stay disjoint, so merging is unchanged.
+   - Wave 1 (T0 foundation) always runs alone.
+3. Spawn one `Agent` per worker, all in the same message so they run in parallel:
+   - `subagent_type: "api-worker"`, `isolation: "worktree"`, `description: "<plan> <Tn>[+<Tm>]"`. The worker's model comes from its definition (`sonnet`). For a task with hard design work (usually T0, or one the plan marks as tricky), pass `model: "opus"`.
+   - Prompt (the worker has none of your context, so paste everything it needs — the worker should not have to open the plan file or the Next docs):
 
      ```
-     Plan file: docs/api-plans/<plan>.md (read the 결정 사항 section first)
+     Plan: docs/api-plans/<plan>.md — you don't need to open it; everything is below.
+     결정 사항 (summary — only the points this task touches, with the Next doc each is based on):
+       <3-10 bullet lines>
      Task: <Tn> — <title>
      Branch to create: feat/<plan>-<tn-slug>
        → run `git switch -c feat/<plan>-<tn-slug> feat/<plan>` first (the worktree starts elsewhere)
      Dev server port for this worker: <3011 + task number>  (3001 is the user's; parallel workers must not collide)
+     Schema parts you need (grep these names, don't read the whole *.schema.d.ts): <paths / component names>
+     Notes from earlier waves: <helpers and their signatures, gotchas found so far>
      <paste the full ### Tn section verbatim>
      Other tasks running in parallel own these files — do not edit them: <list>
      ```
-   - Wave 1 (T0 foundation) runs alone.
-3. As each worker returns, record: branch name, commit(s), done-when results, anything it couldn't do. If a worker failed or reports done-when not met, don't merge it — mark it `failed` and continue with the rest.
+   - For a bundled worker, repeat the Task/Branch/section block per task and say "do them in this order".
+4. As each worker returns, record: branch name, commit(s), done-when results, anything it couldn't do. If a worker failed or reports done-when not met, don't merge it — mark it `failed` and continue with the rest.
 
 ## Step 3 — Merge into the integration branch
 
@@ -54,10 +62,12 @@ After every worker in the wave has returned, on `feat/<plan>` in the main checko
 1. For each successful task branch, in task-ID order:
    `git merge --no-ff feat/<plan>-<tn-slug> -m "merge: <Tn> <title>"`
 2. On conflict: if the resolution is mechanical (imports, adjacent edits), resolve it, keeping both sides' intent, and note it. If it needs a real design choice, `git merge --abort`, mark the task `conflict`, and ask the user.
-3. Verify the integrated result:
+3. Verify the integrated result (workers only run tsc and lint, so this is the first `next build` the code sees):
    - `npx tsc --noEmit`
    - `npm run lint`
    - `npm run build`
+
+   Keep output out of the context: send it to a file and look only at exit codes, then at the tail on failure (`npm run build > <scratch>/build.log 2>&1; echo $?` → `tail -30 <scratch>/build.log`). If tsc complains about routes that no longer exist, `rm -rf .next/types .next/dev/types && npx next typegen` first.
 
    If something breaks, find which merge caused it. Fix small integration issues directly on `feat/<plan>` in their own commit (`fix(<plan>): ...`). If it's bigger, revert that merge commit and mark the task `failed` with the error.
 4. Update the plan file: set each task's status (`done` / `failed` / `conflict` / `blocked`), and commit it on `feat/<plan>` (`docs(<plan>): wave N 결과`).
@@ -84,5 +94,10 @@ Report to the user:
 - Integration fixes you made yourself.
 - Whether `feat/<plan>` was merged into `develop` (and the develop verification), or why not.
 - Next options (only on request): push `develop`/`feat/<plan>`, open a PR `develop` → `main`.
+
+## Keeping cost down
+
+- Start a new session for each plan run or issue round instead of continuing a long one: every worker notification re-processes the whole conversation so far.
+- Don't read worker transcripts; their final report is enough.
 
 Commit messages you write follow the repo's style (`feat: ...`, `fix: ...`, `docs: ...`, Korean OK) and end with the Co-Authored-By line from the session's attribution instructions.

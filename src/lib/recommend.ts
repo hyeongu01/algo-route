@@ -1,4 +1,3 @@
-import { ALL_TAGS, TODAY } from "./analysis";
 import { blendTemperature, type Prior } from "./initial-temperature";
 import { TEMP_STEP, clampTemp, formatTemp } from "./temperature";
 import type { SolveRecord } from "./records";
@@ -64,7 +63,16 @@ export const MODES: { v: RecMode; label: string; icon: string; short: string; ho
 ];
 
 const MAX = 6;
-const age = (d: string) => Math.round((TODAY.getTime() - new Date(d).getTime()) / 86400000);
+
+/** 추천 계산에 필요한 바깥 값. today 는 KST `YYYY-MM-DD`, tags 는 카탈로그의 태그 slug 전체. */
+export interface RecContext {
+  today: string;
+  tags: string[];
+  tagName: (slug: string) => string;
+}
+
+const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
+const ageFrom = (today: string) => (d: string) => Math.round((dayMs(today) - dayMs(d)) / 86400000);
 
 /** 카탈로그에 이 앱에서 남긴 기록(상태/날짜)을 덮어씌운 현재 상태 */
 export function effective(catalog: Problem[], records: Record<string, SolveRecord>): Problem[] {
@@ -76,8 +84,9 @@ export function effective(catalog: Problem[], records: Record<string, SolveRecor
   });
 }
 
-function topics(list: Problem[]) {
-  return ALL_TAGS.map((tag) => {
+function topics(list: Problem[], ctx: RecContext) {
+  const age = ageFrom(ctx.today);
+  return ctx.tags.map((tag) => {
     const solved = list.filter((p) => p.status === "solved" && p.tags.includes(tag));
     const last = solved.map((p) => p.lastDate).sort().at(-1) ?? null;
     return {
@@ -96,10 +105,11 @@ function nearest(pool: Problem[], tag: string, target: number, used: Set<string>
 }
 
 /** platforms: 추천 대상 플랫폼. 풀이 통계(복습/약점 판단)는 전체 기록을 쓰고, 추천되는 문제만 거른다. */
-export function recommendBy(mode: RecMode, list: Problem[], records: Record<string, SolveRecord>, platforms: Platform[], prior: Prior | null = null): Recommendation[] {
+export function recommendBy(mode: RecMode, list: Problem[], records: Record<string, SolveRecord>, platforms: Platform[], prior: Prior | null, ctx: RecContext): Recommendation[] {
   const ok = (p: Problem) => platforms.includes(p.platform);
   const pool = list.filter((p) => p.status === "unsolved" && ok(p));
-  const stats = topics(list);
+  const age = ageFrom(ctx.today);
+  const stats = topics(list, ctx);
   const solvedList = list.filter((p) => p.status === "solved");
   // 온보딩 초기 온도는 풀이가 쌓일수록 영향력이 줄어 사라진다 (initial-temperature.ts)
   const overall = blendTemperature(solvedList.length ? solvedList.reduce((a, p) => a + p.temperature, 0) / solvedList.length : null, prior);
@@ -116,21 +126,21 @@ export function recommendBy(mode: RecMode, list: Problem[], records: Record<stri
     stats
       .filter((t) => t.solved > 0 && t.idle !== null)
       .sort((a, b) => b.idle! - a.idle! || a.solved - b.solved)
-      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${t.tag} 마지막 풀이가 ${t.idle}일 전 · 같은 패턴 복습`));
+      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${ctx.tagName(t.tag)} 마지막 풀이가 ${t.idle}일 전 · 같은 패턴 복습`));
   }
 
   if (mode === "weak") {
     stats
       .filter((t) => t.solved > 0)
       .sort((a, b) => a.solved - b.solved || (b.idle ?? 0) - (a.idle ?? 0))
-      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${t.tag} 풀이 ${t.solved}개로 적은 편`));
+      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${ctx.tagName(t.tag)} 풀이 ${t.solved}개로 적은 편`));
   }
 
   if (mode === "new") {
     const target = clampTemp(overall - TEMP_STEP);
     stats
       .filter((t) => t.solved === 0)
-      .forEach((t) => add(nearest(pool, t.tag, target, used), `아직 풀어보지 않은 주제: ${t.tag}`));
+      .forEach((t) => add(nearest(pool, t.tag, target, used), `아직 풀어보지 않은 주제: ${ctx.tagName(t.tag)}`));
   }
 
   if (mode === "retry") {

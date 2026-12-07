@@ -7,7 +7,8 @@ import { useEffect, useMemo, useState } from "react";
 import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import { TEMP_BANDS } from "@/lib/temperature";
 import Thermometer from "./Thermometer";
-import { fetchProblemPage, type PaginationResponse, type ProblemListQuery } from "@/lib/api/problems";
+import { fetchProblemPage, type PaginationResponse, type ProblemListQuery, type TemperatureVoteValue } from "@/lib/api/problems";
+import { putTemperatureVote } from "@/lib/api/attempts";
 import type { Tag as ApiTag } from "@/lib/api/tags";
 import { useTagNames } from "@/lib/api/tags.client";
 import { useSession } from "@/lib/auth/client";
@@ -40,7 +41,13 @@ function Pills<T extends string>({ value, onChange, options }: { value: T; onCha
   );
 }
 
-// 체감 난이도 투표 (목업: 브라우저 상태에만 저장)
+function omit<T>(obj: Record<string, T>, key: string): Record<string, T> {
+  const out = { ...obj };
+  delete out[key];
+  return out;
+}
+
+// 체감 온도 투표 (로그인 사용자만, 서버에 저장)
 const VOTES = [
   { v: "easier", label: "덜 뜨거워요" },
   { v: "fit", label: "딱 좋아요" },
@@ -102,7 +109,18 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [retry, setRetry] = useState(0);
-  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [votes, setVotes] = useState<Record<string, TemperatureVoteValue>>({});
+  const [voteErrors, setVoteErrors] = useState<Record<string, string>>({});
+
+  const vote = (id: string, v: TemperatureVoteValue) => {
+    const prev = votes[id];
+    setVotes((cur) => ({ ...cur, [id]: v }));
+    setVoteErrors((cur) => omit(cur, id));
+    putTemperatureVote(id, v).catch((e: unknown) => {
+      setVotes((cur) => (prev ? { ...cur, [id]: prev } : omit(cur, id)));
+      setVoteErrors((cur) => ({ ...cur, [id]: e instanceof Error ? e.message : "저장하지 못했어요" }));
+    });
+  };
 
   // 검색어 300ms 디바운스 (결정 사항 4)
   useEffect(() => {
@@ -126,8 +144,11 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   useEffect(() => {
     let cancelled = false;
     fetchProblemPage({ ...query, page: 1 }).then(
-      ({ items, pagination }) => {
-        if (!cancelled) setList({ key, items, pagination, error: false });
+      ({ items, pagination, myVotes }) => {
+        if (cancelled) return;
+        setList({ key, items, pagination, error: false });
+        setVotes(myVotes);
+        setVoteErrors({});
       },
       (e: unknown) => {
         console.error(e);
@@ -168,8 +189,9 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
     const page = list.pagination.page + 1;
     setMore({ key: requestKey, error: false });
     fetchProblemPage({ ...query, page }).then(
-      ({ items, pagination }) => {
+      ({ items, pagination, myVotes }) => {
         setList((cur) => (cur.key === requestKey ? { ...cur, items: appendUnique(cur.items, items), pagination } : cur));
+        setVotes((cur) => ({ ...myVotes, ...cur }));
         setMore((cur) => (cur?.key === requestKey ? null : cur));
       },
       (e: unknown) => {
@@ -295,18 +317,19 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
                 {p.tags.map((t) => (
                   <Tag key={t}>{tagName(t)}</Tag>
                 ))}
-                {p.status === "solved" && (
+                {authed && p.status === "solved" && (
                   <span className="ml-auto flex items-center gap-1 text-xs text-gray-400">
                     이 문제, 체감 온도는?
                     {VOTES.map((o) => (
                       <button
                         key={o.v}
-                        onClick={() => setVotes((cur) => ({ ...cur, [p.id]: o.v }))}
+                        onClick={() => vote(p.id, o.v)}
                         className={`rounded px-2 py-0.5 ${votes[p.id] === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
                       >
                         {o.label}
                       </button>
                     ))}
+                    {voteErrors[p.id] && <span className="text-red-500">{voteErrors[p.id]}</span>}
                   </span>
                 )}
               </div>

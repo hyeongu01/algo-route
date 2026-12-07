@@ -4,7 +4,7 @@
 - integration-branch: feat/ranking
 - base-branch: feat/user-api-types (사용자 영역 백엔드 기능 전부를 반영해 `src/lib/api/api.schema.d.ts`를 한 번 재생성한 브랜치. 이 계획의 작업은 스키마를 생성·수정하지 않는다)
 - schemas: api.schema.d.ts @ feat/user-api-types (백엔드 `feat/ranking` 반영본), cms.schema.d.ts — 이번 범위 아님
-- status: draft
+- status: done
 
 ## 목표
 
@@ -63,8 +63,8 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T1 | 랭킹 페이지 API 연동 | 1 | - | - | feat/ranking-t1-board | todo |
-| T2 | 표시 이름 변경 | 1 | - | - | feat/ranking-t2-display-name | todo |
+| T1 | 랭킹 페이지 API 연동 | 1 | - | - | feat/ranking-t1-board | done |
+| T2 | 표시 이름 변경 | 1 | - | - | feat/ranking-t2-display-name | done |
 
 ### T1 — 랭킹 페이지 API 연동
 

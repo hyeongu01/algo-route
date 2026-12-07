@@ -4,6 +4,7 @@ import { useCallback, useEffect, useState } from "react";
 import { Card } from "@/components/ui";
 import { api } from "@/lib/api/client";
 import { isUnauthorized, toDate, unwrap, type DateResponse, type Identity, type User } from "@/lib/api/types";
+import { NAME_MAX, normalizeName, updateDisplayName } from "@/lib/api/profile";
 import { refreshSession, useSession } from "@/lib/auth/client";
 import { linkHref, loginHref, type OidcProvider } from "@/lib/auth/redirect";
 
@@ -73,6 +74,87 @@ async function fetchIdentities(): Promise<Identities | undefined> {
   return { status: "error" };
 }
 
+function NameField({ user }: { user: User }) {
+  const [editing, setEditing] = useState(false);
+  const [value, setValue] = useState("");
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  function start() {
+    setValue(user.name);
+    setError(null);
+    setEditing(true);
+  }
+
+  async function save() {
+    const name = normalizeName(value);
+    if (!name) {
+      setError("이름은 2~20자로 입력해주세요.");
+      return;
+    }
+    setSaving(true);
+    setError(null);
+    const result = await updateDisplayName(name);
+    setSaving(false);
+    if (result.ok) setEditing(false);
+    else if (result.reason === "invalid") setError("사용할 수 없는 이름이에요. 2~20자, 줄바꿈 없이 입력해주세요.");
+    else if (result.reason === "failed") setError("이름을 바꾸지 못했어요. 다시 시도해주세요.");
+  }
+
+  if (!editing) {
+    return (
+      <dd className="flex items-center gap-2 font-semibold text-gray-900">
+        {user.name}
+        <button
+          onClick={start}
+          className="rounded-lg border border-gray-200 px-2 py-0.5 text-xs font-normal text-gray-600 hover:border-gray-300"
+        >
+          변경
+        </button>
+      </dd>
+    );
+  }
+
+  return (
+    <dd>
+      <div className="flex items-center gap-2">
+        <input
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") void save();
+            else if (e.key === "Escape") setEditing(false);
+          }}
+          maxLength={NAME_MAX}
+          autoFocus
+          aria-label="표시 이름"
+          className="w-40 rounded-lg border border-gray-200 px-2 py-1 text-sm"
+        />
+        <button
+          onClick={() => void save()}
+          disabled={saving}
+          className="rounded-lg bg-indigo-600 px-3 py-1 text-xs font-semibold text-white hover:bg-indigo-700 disabled:opacity-50"
+        >
+          {saving ? "저장 중…" : "저장"}
+        </button>
+        <button
+          onClick={() => setEditing(false)}
+          disabled={saving}
+          className="rounded-lg border border-gray-200 px-3 py-1 text-xs text-gray-600 hover:border-gray-300 disabled:opacity-50"
+        >
+          취소
+        </button>
+      </div>
+      {error && (
+        <p role="alert" className="mt-1 text-xs text-red-600">
+          {error}
+        </p>
+      )}
+      <p className="mt-1 text-xs text-gray-400">랭킹과 게시판에 이 이름이 보여요. 다른 사용자와 같아도 돼요.</p>
+    </dd>
+  );
+}
+
 function AccountDetails({ user }: { user: User }) {
   const [identities, setIdentities] = useState<Identities>({ status: "loading" });
   const [busyId, setBusyId] = useState<string | null>(null);
@@ -136,7 +218,7 @@ function AccountDetails({ user }: { user: User }) {
           )}
           <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1 text-sm">
             <dt className="text-gray-500">이름</dt>
-            <dd className="font-semibold text-gray-900">{user.name}</dd>
+            <NameField user={user} />
             <dt className="text-gray-500">이메일</dt>
             <dd className="text-gray-900">{user.email}</dd>
             <dt className="text-gray-500">가입일</dt>

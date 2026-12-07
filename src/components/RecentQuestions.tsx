@@ -1,8 +1,9 @@
 import Link from "next/link";
 import { getRecentQuestions } from "@/lib/api/board.server";
-import { formatBoardDate } from "@/lib/api/board";
+import { toDate } from "@/lib/api/types";
 import { problemHref } from "@/lib/slug";
 
+// board.ts 는 훅을 쓰는 브라우저 모듈이라 서버 컴포넌트에서 import 하지 않는다 (날짜는 formatBoardDate 와 같은 형식).
 /** 홈 미리보기용 최근 질문 (공개 데이터, 서버 캐시). 스포일러 방지를 위해 제목과 답변 수만 쓴다. */
 export default async function RecentQuestions() {
   const questions = (await getRecentQuestions(4)).filter((q) => !q.deleted);
@@ -17,7 +18,7 @@ export default async function RecentQuestions() {
             <div className="min-w-0 flex-1">
               <div className="truncate font-medium">{q.title}</div>
               <div className="mt-0.5 truncate text-xs text-gray-500">
-                {q.problem.title} · {q.author?.name} · {formatBoardDate(q.createdAt)}
+                {q.problem.title} · {q.author?.name} · {toDate(q.createdAt).toISOString().slice(0, 10)}
               </div>
             </div>
             {q.acceptedAnswerId !== null && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">채택됨</span>}

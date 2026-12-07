@@ -1,5 +1,6 @@
-import { spiceInfo } from "@/lib/spice";
-import type { Platform, Spice } from "@/lib/types";
+import { bandInfo, formatTemp } from "@/lib/temperature";
+import type { Platform } from "@/lib/types";
+import Thermometer from "./Thermometer";
 
 export function Card({ title, children, className = "" }: { title?: string; children: React.ReactNode; className?: string }) {
   return (
@@ -20,9 +21,15 @@ export function Stat({ label, value, sub }: { label: string; value: string | num
   );
 }
 
-export function SpiceBadge({ s }: { s: Spice }) {
-  const { name, chip } = spiceInfo(s);
-  return <span className={`whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${chip}`}>🌶 {s} · {name}</span>;
+/** 온도 배지: 작은 온도계 + "72° · 뜨거움" */
+export function TempBadge({ t }: { t: number }) {
+  const { name, chip } = bandInfo(t);
+  return (
+    <span className={`inline-flex items-center gap-1 whitespace-nowrap rounded px-2 py-0.5 text-xs font-medium ${chip}`}>
+      <Thermometer t={t} size={14} />
+      <span className="tabular-nums">{formatTemp(t)}</span> · {name}
+    </span>
+  );
 }
 
 export function PlatformBadge({ p }: { p: Platform }) {

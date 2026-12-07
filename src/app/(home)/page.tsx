@@ -3,19 +3,20 @@ import HomeCta from "@/components/HomeCta";
 import HomeHeader from "@/components/HomeHeader";
 import { seedAnswers, seedQuestions } from "@/data/board";
 import { getProblem } from "@/lib/analysis";
-import { FADE_SOLVES } from "@/lib/initial-spice";
+import { FADE_SOLVES } from "@/lib/initial-temperature";
 import { MODES } from "@/lib/recommend";
 import { problemHref } from "@/lib/slug";
-import { SPICE_LEVELS } from "@/lib/spice";
+import { TEMP_BANDS } from "@/lib/temperature";
+import Thermometer from "@/components/Thermometer";
 
 const STEPS = [
-  { icon: "📝", title: "시작 맵기 정하기", body: "가입하고 문제 몇 개에 '쉬워요 / 쉽지 않아요'만 답하면 지금 내 맵기가 정해져요." },
-  { icon: "🎯", title: "맞춤 추천 받기", body: "내 맵기에 맞는 문제를 복습, 약점 보강, 새로운 개념 등 원하는 방식으로 골라 받아요." },
+  { icon: "📝", title: "시작 온도 정하기", body: "가입하고 문제 몇 개에 '쉬워요 / 쉽지 않아요'만 답하면 지금 내 온도가 정해져요." },
+  { icon: "🎯", title: "맞춤 추천 받기", body: "내 온도에 맞는 문제를 복습, 약점 보강, 새로운 개념 등 원하는 방식으로 골라 받아요." },
   { icon: "⌨️", title: "풀고 기록하기", body: "풀이 화면에서 코드와 메모, 걸린 시간을 남기면 성공률과 속도가 분석돼요." },
-  { icon: "📈", title: "맵기가 자라요", body: `풀수록 실제 기록이 맵기에 반영돼요. ${FADE_SOLVES}문제를 풀면 시작 맵기는 더 이상 영향을 주지 않아요.` },
+  { icon: "📈", title: "온도가 올라가요", body: `풀수록 실제 기록이 온도에 반영돼요. ${FADE_SOLVES}문제를 풀면 시작 온도는 더 이상 영향을 주지 않아요.` },
 ];
 
-export const metadata = { title: "algo-route · 라면 맵기로 고르는 알고리즘 문제" };
+export const metadata = { title: "algo-route · 온도로 고르는 알고리즘 문제" };
 
 /** 홈 미리보기용 최근 질문. 스포일러 방지를 위해 제목과 답변 수만 쓴다(본문/답변은 문제 풀이 후 Q&A에서). */
 function recentQuestions(n = 4) {
@@ -36,14 +37,18 @@ export default function Home() {
       <HomeHeader />
       <main>
         <section className="mx-auto max-w-5xl px-4 pb-16 pt-16 text-center sm:pt-24">
-          <div className="text-5xl">🍜🌶</div>
+          <div className="flex items-end justify-center gap-3">
+            <Thermometer t={15} size={44} />
+            <Thermometer t={50} size={52} />
+            <Thermometer t={92} size={60} />
+          </div>
           <h1 className="mt-4 text-3xl font-bold leading-tight sm:text-5xl">
-            오늘, 내 맵기에 딱 맞는
+            오늘, 내 온도에 딱 맞는
             <br />
             알고리즘 문제
           </h1>
           <p className="mx-auto mt-4 max-w-xl text-gray-500">
-            난이도를 라면 맵기로 나누고, 내 풀이 기록으로 다음에 풀 문제를 추천해요. LeetCode와 프로그래머스 문제를 한곳에서 이어서 풀어보세요.
+            난이도를 0~100° 온도로 나누고, 내 풀이 기록으로 다음에 풀 문제를 추천해요. LeetCode와 프로그래머스 문제를 한곳에서 이어서 풀어보세요.
           </p>
           <HomeCta className="mt-8 justify-center" />
         </section>
@@ -66,17 +71,18 @@ export default function Home() {
           </div>
         </section>
 
-        <section id="spice" className="scroll-mt-16 py-16">
+        <section id="temperature" className="scroll-mt-16 py-16">
           <div className="mx-auto max-w-5xl px-4">
-            <h2 className="text-2xl font-bold">맵기 가이드</h2>
-            <p className="mt-2 text-sm text-gray-500">문제 난이도는 1(순한맛)부터 5(극강 매운맛)까지 라면 맵기로 표시해요. 푼 사람들의 체감 투표로 계속 조정돼요.</p>
+            <h2 className="text-2xl font-bold">온도 가이드</h2>
+            <p className="mt-2 text-sm text-gray-500">문제 난이도는 0°(차가움)부터 100°(펄펄)까지 온도로 표시해요. 뜨거울수록 어렵고, 80°가 넘으면 김이 나요. 푼 사람들의 체감 투표로 계속 조정돼요.</p>
             <ol className="mt-6 grid gap-3 sm:grid-cols-5">
-              {SPICE_LEVELS.map((l) => (
-                <li key={l.level} className="rounded-xl border border-gray-200 bg-white p-4 text-center shadow-sm">
-                  <div className="text-sm tracking-tighter">{"🌶".repeat(l.level)}</div>
-                  <div className="mt-2 font-semibold">{l.name}</div>
-                  <div className="text-xs text-gray-500">{l.ramen}</div>
-                  <div className="mx-auto mt-3 h-1.5 w-10 rounded-full" style={{ background: l.fill }} />
+              {TEMP_BANDS.map((b) => (
+                <li key={b.band} className="rounded-xl border border-gray-200 bg-white p-4 text-center shadow-sm">
+                  <Thermometer t={(b.min + b.max) / 2} size={36} className="mx-auto" />
+                  <div className="mt-2 font-semibold">{b.name}</div>
+                  <div className="text-xs tabular-nums text-gray-500">
+                    {b.min}~{b.max}°
+                  </div>
                 </li>
               ))}
             </ol>
@@ -129,7 +135,7 @@ export default function Home() {
 
         <section className="border-t border-gray-200 bg-white py-16">
           <div className="mx-auto max-w-5xl px-4 text-center">
-            <h2 className="text-2xl font-bold">지금 내 맵기부터 알아볼까요?</h2>
+            <h2 className="text-2xl font-bold">지금 내 온도부터 알아볼까요?</h2>
             <p className="mt-2 text-sm text-gray-500">1분이면 충분해요. 둘러보기만 해도 괜찮아요.</p>
             <HomeCta className="mt-6 justify-center" />
             <p className="mt-4 text-sm text-gray-400">

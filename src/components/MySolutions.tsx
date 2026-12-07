@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AttemptDetail from "@/components/AttemptDetail";
-import { Card, PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
+import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import { useRecords } from "@/lib/records";
 import { problemHref } from "@/lib/slug";
 import { fmtTime, LANGS } from "@/lib/solution";
@@ -56,7 +56,7 @@ export default function MySolutions({ catalog }: { catalog: Problem[] }) {
                 <summary className="flex cursor-pointer list-none flex-wrap items-center gap-2 px-5 py-3 hover:bg-gray-50">
                   <span className="text-gray-400 transition group-open:rotate-90">▸</span>
                   <PlatformBadge p={p.platform} />
-                  <SpiceBadge s={p.spice} />
+                  <TempBadge t={p.temperature} />
                   <span className="font-medium">{p.title}</span>
                   <span className="ml-auto flex items-center gap-3 text-xs text-gray-400">
                     {r && <span>{LANGS.find((l) => l.v === r.lang)?.label} · {fmtTime(r.seconds)}</span>}

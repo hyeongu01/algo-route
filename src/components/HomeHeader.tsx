@@ -22,8 +22,8 @@ export default function HomeHeader() {
           <a href="#how" className="rounded-md px-3 py-1.5 hover:bg-gray-100">
             이용 방법
           </a>
-          <a href="#spice" className="rounded-md px-3 py-1.5 hover:bg-gray-100">
-            맵기 가이드
+          <a href="#temperature" className="rounded-md px-3 py-1.5 hover:bg-gray-100">
+            온도 가이드
           </a>
           <a href="#modes" className="rounded-md px-3 py-1.5 hover:bg-gray-100">
             추천 방식

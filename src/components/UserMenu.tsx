@@ -66,7 +66,7 @@ export default function UserMenu() {
             마이페이지
           </Link>
           <Link href="/onboarding" role="menuitem" onClick={() => setOpen(false)} className={item}>
-            시작 맵기 다시 정하기
+            시작 온도 다시 정하기
           </Link>
           <Link href="/settings" role="menuitem" onClick={() => setOpen(false)} className={item}>
             설정

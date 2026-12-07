@@ -4,8 +4,9 @@ import Link from "next/link";
 import { useRecords } from "@/lib/records";
 import { problemHref } from "@/lib/slug";
 import { useEffect, useMemo, useState } from "react";
-import { Card, PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
-import { SPICE_LEVELS } from "@/lib/spice";
+import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
+import { TEMP_BANDS } from "@/lib/temperature";
+import Thermometer from "./Thermometer";
 import { fetchProblemPage, type PaginationResponse, type ProblemListQuery } from "@/lib/api/problems";
 import type { Tag as ApiTag } from "@/lib/api/tags";
 import { useTagNames } from "@/lib/api/tags.client";
@@ -41,9 +42,9 @@ function Pills<T extends string>({ value, onChange, options }: { value: T; onCha
 
 // 체감 난이도 투표 (목업: 브라우저 상태에만 저장)
 const VOTES = [
-  { v: "easier", label: "덜 매워요" },
+  { v: "easier", label: "덜 뜨거워요" },
   { v: "fit", label: "딱 좋아요" },
-  { v: "harder", label: "더 매워요" },
+  { v: "harder", label: "더 뜨거워요" },
 ] as const;
 
 /** 한 조건(key)에 대해 받아온 목록. key가 현재 조건과 다르면 아직 로딩 중. */
@@ -96,7 +97,7 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   const tagName = useTagNames();
   const [platform, setPlatform] = useState<Platform | "all">("all");
   const [status, setStatus] = useState<Status | "all">("all");
-  const [sort, setSort] = useState<Sort>("spice-asc");
+  const [sort, setSort] = useState<Sort>("temperature-asc");
   const [tags, setTags] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
@@ -239,8 +240,8 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
             <label className="flex items-center gap-2 text-sm text-gray-500">
               정렬
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="rounded-md border border-gray-300 px-2 py-1.5 text-sm text-gray-800">
-                <option value="spice-asc">맵기 낮은 순 (순한맛 → 매운맛)</option>
-                <option value="spice-desc">맵기 높은 순 (매운맛 → 순한맛)</option>
+                <option value="temperature-asc">온도 낮은 순 (차가움 → 펄펄)</option>
+                <option value="temperature-desc">온도 높은 순 (펄펄 → 차가움)</option>
                 <option value="title">제목 순</option>
               </select>
             </label>
@@ -266,9 +267,10 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
 
       <div className="flex flex-wrap gap-3 text-xs text-gray-500">
         <span>{loading ? "불러오는 중…" : total !== null ? `${rows.length}개 표시 (전체 ${total}개 중 ${list.items.length}개 불러옴)` : `${rows.length}개 표시`}</span>
-        {SPICE_LEVELS.map((l) => (
-          <span key={l.level}>
-            🌶{l.level} {l.name}({l.ramen})
+        {TEMP_BANDS.map((b) => (
+          <span key={b.band} className="inline-flex items-center gap-1">
+            <Thermometer t={(b.min + b.max) / 2} size={12} />
+            {b.min}~{b.max}° {b.name}
           </span>
         ))}
       </div>
@@ -279,7 +281,7 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
             <li key={p.id} className="space-y-2 px-5 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <PlatformBadge p={p.platform} />
-                <SpiceBadge s={p.spice} />
+                <TempBadge t={p.temperature} />
                 <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS[p.status].chip}`}>
                   {STATUS[p.status].label}
                   {p.attempts > 1 ? ` · ${p.attempts}회` : ""}
@@ -295,7 +297,7 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
                 ))}
                 {p.status === "solved" && (
                   <span className="ml-auto flex items-center gap-1 text-xs text-gray-400">
-                    이 문제, 얼마나 매웠나요?
+                    이 문제, 체감 온도는?
                     {VOTES.map((o) => (
                       <button
                         key={o.v}

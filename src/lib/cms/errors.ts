@@ -13,9 +13,6 @@ const MESSAGES: Record<string, string> = {
   problem_has_attempts: "풀이 기록이 있는 문제는 지울 수 없어요.",
   // 문제 입력 검증
   invalid_external_id: "플랫폼 식별자 형식이 아니에요.",
-  meta_required: "플랫폼 정보를 입력해주세요.",
-  meta_platform_mismatch: "다른 플랫폼의 정보예요.",
-  invalid_meta: "플랫폼 정보 값이 맞지 않아요.",
   unknown_tags: "없는 태그가 있어요.",
 };
 

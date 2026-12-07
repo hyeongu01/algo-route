@@ -142,7 +142,7 @@ export interface paths {
         patch: operations["CmsTagsController_update"];
         trace?: never;
     };
-    "/cms/v1/problems/spice-audit": {
+    "/cms/v1/problems/temperature-audit": {
         parameters: {
             query?: never;
             header?: never;
@@ -150,11 +150,11 @@ export interface paths {
             cookie?: never;
         };
         /**
-         * 체감 맵기 감사
-         * @description 문제마다 사용자 투표(덜 매웠다·적당·더 매웠다)를 모아 맵기 조정을 제안한다. 투표가 없는 문제도 insufficient 로 나온다.
+         * 체감 온도 감사
+         * @description 문제마다 사용자 투표(덜 뜨거웠다·적당·더 뜨거웠다)를 모아 온도 조정을 제안한다. 투표가 없는 문제도 insufficient 로 나온다.
          *     정렬: 조정이 필요한 것(raise, lower) → ok → insufficient, 그 안에서 |skew| 큰 순.
          */
-        get: operations["SpiceAuditController_list"];
+        get: operations["TemperatureAuditController_list"];
         put?: never;
         post?: never;
         delete?: never;
@@ -179,7 +179,7 @@ export interface paths {
         /**
          * 문제 등록
          * @description 본문은 저장하지 않는다. 원문 링크는 platform, externalId 로 만든다.
-         *     platform 에 맞는 정보(leetcode 또는 programmers) 하나를 꼭 보낸다.
+         *     summary, constraints, temperature 는 원문을 보고 우리가 직접 쓴다.
          */
         post: operations["CmsProblemsController_create"];
         delete?: never;
@@ -367,26 +367,26 @@ export interface components {
         };
         /** @enum {string} */
         Platform: "programmers" | "leetcode";
-        SpiceVoteCountsResponse: {
-            /** @description 덜 매웠다 */
+        TemperatureVoteCountsResponse: {
+            /** @description 덜 뜨거웠다 */
             easier: number;
             /** @description 적당했다 */
             fit: number;
-            /** @description 더 매웠다 */
+            /** @description 더 뜨거웠다 */
             harder: number;
             /** @description 전체 투표 수 */
             total: number;
         };
-        SpiceAuditItemResponse: {
+        TemperatureAuditItemResponse: {
             /** @description 문제 id (ULID) */
             id: string;
             platform: components["schemas"]["Platform"];
             /** @description leetcode: slug, programmers: 문제 번호 */
             externalId: string;
             title: string;
-            /** @description 지금 맵기 */
-            spice: number;
-            votes: components["schemas"]["SpiceVoteCountsResponse"];
+            /** @description 지금 온도 */
+            temperature: number;
+            votes: components["schemas"]["TemperatureVoteCountsResponse"];
             /** @description (harder - easier) / total. -1 ~ 1, 투표가 없으면 0 */
             skew: number;
             /**
@@ -394,8 +394,8 @@ export interface components {
              * @enum {string}
              */
             verdict: "raise" | "lower" | "ok" | "insufficient";
-            /** @description 한 단계 조정한 맵기 제안. raise·lower 일 때만 값이 있다 */
-            suggestedSpice: number | null;
+            /** @description 온도 제안 (raise 면 +TEMPERATURE_STEP, lower 면 -TEMPERATURE_STEP, 0~100 안). raise·lower 일 때만 값이 있다 */
+            suggestedTemperature: number | null;
         };
         TagResponse: {
             /**
@@ -408,23 +408,6 @@ export interface components {
              * @example 슬라이딩 윈도우
              */
             name: string;
-        };
-        LeetcodeMetaResponse: {
-            /**
-             * @description 화면 번호 (283. Move Zeroes)
-             * @example 283
-             */
-            questionId: number;
-            /** @enum {string} */
-            difficulty: "easy" | "medium" | "hard";
-            /** @description 유료(Premium) 문제 */
-            isPaidOnly: boolean;
-        };
-        ProgrammersMetaResponse: {
-            /** @description Lv.0 ~ Lv.5 */
-            level: number;
-            /** @example 해시 */
-            category?: string;
         };
         /** @description 날짜·시각. 프론트엔드는 반드시 utc 만 사용한다 (표시용 변환도 utc 로 한다). formatted 는 디버깅 전용이며 형식이 바뀔 수 있다. */
         DateResponse: {
@@ -449,10 +432,9 @@ export interface components {
             title: string;
             /** @description 원문 링크 */
             url: string;
-            spice: number;
+            /** @description 온도 0~100 */
+            temperature: number;
             tags: components["schemas"]["TagResponse"][];
-            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
-            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
             /** @description summary 가 채워져 있음 */
             hasSummary: boolean;
             /** @description constraints 가 채워져 있음 */
@@ -471,10 +453,9 @@ export interface components {
             title: string;
             /** @description 원문 링크 */
             url: string;
-            spice: number;
+            /** @description 온도 0~100 */
+            temperature: number;
             tags: components["schemas"]["TagResponse"][];
-            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
-            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
             /** @description summary 가 채워져 있음 */
             hasSummary: boolean;
             /** @description constraints 가 채워져 있음 */
@@ -486,23 +467,6 @@ export interface components {
             summary: string | null;
             constraints: string | null;
         };
-        LeetcodeMetaBody: {
-            /** @description 화면 번호 (283. Move Zeroes) */
-            questionId: number;
-            /** @enum {string} */
-            difficulty: "easy" | "medium" | "hard";
-            /** @description 유료(Premium) 문제 */
-            isPaidOnly: boolean;
-        };
-        ProgrammersMetaBody: {
-            /** @description Lv.0 ~ Lv.5 */
-            level: number;
-            /**
-             * @description 분류
-             * @example 해시
-             */
-            category?: string;
-        };
         CreateProblemBody: {
             platform: components["schemas"]["Platform"];
             /**
@@ -512,12 +476,8 @@ export interface components {
             externalId: string;
             /** @example Move Zeroes */
             title: string;
-            /** @description 맵기 1~5 */
-            spice: number;
-            /** @description platform 이 leetcode 면 필수, 아니면 보내지 않는다 */
-            leetcode?: components["schemas"]["LeetcodeMetaBody"];
-            /** @description platform 이 programmers 면 필수, 아니면 보내지 않는다 */
-            programmers?: components["schemas"]["ProgrammersMetaBody"];
+            /** @description 온도 0~100 (높을수록 어렵다). 우리가 정한다 */
+            temperature: number;
             /** @description 우리가 쓴 문제 요약 (원문 복사 금지). AI 평가 문맥. 빈 문자열·null 이면 비운다 */
             summary?: string | null;
             /** @description 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 빈 문자열·null 이면 비운다 */
@@ -534,12 +494,8 @@ export interface components {
         UpdateProblemBody: {
             /** @example Move Zeroes */
             title?: string;
-            /** @description 맵기 1~5 */
-            spice?: number;
-            /** @description platform 이 leetcode 면 필수, 아니면 보내지 않는다 */
-            leetcode?: components["schemas"]["LeetcodeMetaBody"];
-            /** @description platform 이 programmers 면 필수, 아니면 보내지 않는다 */
-            programmers?: components["schemas"]["ProgrammersMetaBody"];
+            /** @description 온도 0~100 (높을수록 어렵다). 우리가 정한다 */
+            temperature?: number;
             /** @description 우리가 쓴 문제 요약 (원문 복사 금지). AI 평가 문맥. 빈 문자열·null 이면 비운다 */
             summary?: string | null;
             /** @description 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 빈 문자열·null 이면 비운다 */
@@ -941,7 +897,7 @@ export interface operations {
             };
         };
     };
-    SpiceAuditController_list: {
+    TemperatureAuditController_list: {
         parameters: {
             query?: {
                 /** @description 페이지 (1부터) */
@@ -963,7 +919,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
-                        data: components["schemas"]["SpiceAuditItemResponse"][];
+                        data: components["schemas"]["TemperatureAuditItemResponse"][];
                     };
                 };
             };
@@ -1012,7 +968,7 @@ export interface operations {
                 q?: string;
                 /** @description true 면 summary 나 constraints 가 빈 문제만 (채워야 할 문제) */
                 incomplete?: boolean;
-                sort?: "updated-desc" | "created-desc" | "spice-asc" | "title";
+                sort?: "updated-desc" | "created-desc" | "temperature-asc" | "title";
             };
             header?: never;
             path?: never;
@@ -1076,9 +1032,6 @@ export interface operations {
             /**
              * @description 형식이 틀림. error.code:
              *     - invalid_external_id: 플랫폼의 식별자 형식이 아님
-             *     - meta_required: 플랫폼 정보(leetcode/programmers)가 없음
-             *     - meta_platform_mismatch: 다른 플랫폼의 정보를 보냄
-             *     - invalid_meta: 플랫폼 정보 값이 틀림
              *     - unknown_tags: 없는 태그 slug
              */
             400: {
@@ -1252,9 +1205,6 @@ export interface operations {
             /**
              * @description 형식이 틀림. error.code:
              *     - invalid_external_id: 플랫폼의 식별자 형식이 아님
-             *     - meta_required: 플랫폼 정보(leetcode/programmers)가 없음
-             *     - meta_platform_mismatch: 다른 플랫폼의 정보를 보냄
-             *     - invalid_meta: 플랫폼 정보 값이 틀림
              *     - unknown_tags: 없는 태그 slug
              */
             400: {

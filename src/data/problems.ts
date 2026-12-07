@@ -1,4 +1,4 @@
-// Seed derived from daily-problem profile.json (real solve history). `spice` is the service-owned difficulty (seeded from platform easy/medium/hard -> 1/3/5; admin tunes later).
+// Seed derived from daily-problem profile.json (real solve history). `temperature` is the service-owned difficulty 0~100° (seeded from platform easy/medium/hard -> 10/50/90; admin tunes later).
 import type { Problem } from "@/lib/types";
 
 export const problems: Problem[] = [
@@ -12,7 +12,7 @@ export const problems: Problem[] = [
       "hash-map",
       "sliding-window"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-07",
@@ -27,7 +27,7 @@ export const problems: Problem[] = [
       "math",
       "greedy"
     ],
-    "spice": 5,
+    "temperature": 90,
     "status": "unsolved",
     "attempts": 1,
     "firstDate": "2026-08-07",
@@ -42,7 +42,7 @@ export const problems: Problem[] = [
       "array",
       "two-pointers"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 2,
     "firstDate": "2026-08-09",
@@ -57,7 +57,7 @@ export const problems: Problem[] = [
       "array",
       "greedy"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-10",
@@ -72,7 +72,7 @@ export const problems: Problem[] = [
       "string",
       "math"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 2,
     "firstDate": "2026-08-10",
@@ -88,7 +88,7 @@ export const problems: Problem[] = [
       "hash-set",
       "prefix-sum"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-11",
@@ -104,7 +104,7 @@ export const problems: Problem[] = [
       "hash-map",
       "sliding-window"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-12",
@@ -120,7 +120,7 @@ export const problems: Problem[] = [
       "stack",
       "monotonic-stack"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-13",
@@ -135,7 +135,7 @@ export const problems: Problem[] = [
       "stack",
       "array"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-13",
@@ -151,7 +151,7 @@ export const problems: Problem[] = [
       "stack",
       "monotonic-stack"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-13",
@@ -167,7 +167,7 @@ export const problems: Problem[] = [
       "stack",
       "monotonic-stack"
     ],
-    "spice": 5,
+    "temperature": 90,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-14",
@@ -183,7 +183,7 @@ export const problems: Problem[] = [
       "hash-map",
       "sliding-window"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-14",
@@ -198,7 +198,7 @@ export const problems: Problem[] = [
       "string",
       "two-pointers"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-17",
@@ -214,7 +214,7 @@ export const problems: Problem[] = [
       "two-pointers",
       "greedy"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-18",
@@ -229,7 +229,7 @@ export const problems: Problem[] = [
       "array",
       "hash-map"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-18",
@@ -245,7 +245,7 @@ export const problems: Problem[] = [
       "hash-map",
       "greedy"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-19",
@@ -261,7 +261,7 @@ export const problems: Problem[] = [
       "hash-map",
       "two-pointers"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-19",
@@ -276,7 +276,7 @@ export const problems: Problem[] = [
       "array",
       "simulation"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-20",
@@ -291,7 +291,7 @@ export const problems: Problem[] = [
       "array",
       "heap"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-20",
@@ -306,7 +306,7 @@ export const problems: Problem[] = [
       "string",
       "sliding-window"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-20",
@@ -321,7 +321,7 @@ export const problems: Problem[] = [
       "array",
       "prefix-sum"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-20",
@@ -336,7 +336,7 @@ export const problems: Problem[] = [
       "array",
       "stack"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-21",
@@ -352,7 +352,7 @@ export const problems: Problem[] = [
       "hash-map",
       "sorting"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-21",
@@ -367,7 +367,7 @@ export const problems: Problem[] = [
       "string",
       "stack"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-21",
@@ -382,7 +382,7 @@ export const problems: Problem[] = [
       "string",
       "two-pointers"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-21",
@@ -398,7 +398,7 @@ export const problems: Problem[] = [
       "greedy",
       "math"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-24",
@@ -414,7 +414,7 @@ export const problems: Problem[] = [
       "matrix",
       "hash-map"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-25",
@@ -428,7 +428,7 @@ export const problems: Problem[] = [
     "tags": [
       "linked-list"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-08-31",
@@ -443,7 +443,7 @@ export const problems: Problem[] = [
       "array",
       "prefix-sum"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-04",
@@ -458,7 +458,7 @@ export const problems: Problem[] = [
       "array",
       "prefix-sum"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-05",
@@ -474,7 +474,7 @@ export const problems: Problem[] = [
       "stack",
       "recursion"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-07",
@@ -490,7 +490,7 @@ export const problems: Problem[] = [
       "queue",
       "greedy"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-07",
@@ -504,7 +504,7 @@ export const problems: Problem[] = [
     "tags": [
       "math"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-08",
@@ -519,7 +519,7 @@ export const problems: Problem[] = [
       "tree",
       "recursion"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-10",
@@ -535,7 +535,7 @@ export const problems: Problem[] = [
       "hash-set",
       "math"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-11",
@@ -550,7 +550,7 @@ export const problems: Problem[] = [
       "linked-list",
       "two-pointers"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-12",
@@ -564,7 +564,7 @@ export const problems: Problem[] = [
     "tags": [
       "linked-list"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-13",
@@ -578,7 +578,7 @@ export const problems: Problem[] = [
     "tags": [
       "math"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-14",
@@ -593,7 +593,7 @@ export const problems: Problem[] = [
       "array",
       "sliding-window"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-20",
@@ -609,7 +609,7 @@ export const problems: Problem[] = [
       "two-pointers",
       "stack"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-20",
@@ -624,7 +624,7 @@ export const problems: Problem[] = [
       "tree",
       "recursion"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-22",
@@ -639,7 +639,7 @@ export const problems: Problem[] = [
       "tree",
       "recursion"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-22",
@@ -654,7 +654,7 @@ export const problems: Problem[] = [
       "array",
       "math"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-09-24",
@@ -671,7 +671,7 @@ export const problems: Problem[] = [
       "sorting",
       "greedy"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-10-10",
@@ -685,7 +685,7 @@ export const problems: Problem[] = [
     "tags": [
       "sliding-window"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-11-11",
@@ -700,7 +700,7 @@ export const problems: Problem[] = [
       "heap",
       "array"
     ],
-    "spice": 1,
+    "temperature": 10,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-11-12",
@@ -715,7 +715,7 @@ export const problems: Problem[] = [
       "queue",
       "array"
     ],
-    "spice": 3,
+    "temperature": 50,
     "status": "solved",
     "attempts": 1,
     "firstDate": "2026-11-17",

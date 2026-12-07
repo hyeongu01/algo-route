@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { Card, PlatformBadge, SpiceBadge } from "@/components/ui";
+import { Card, PlatformBadge, TempBadge } from "@/components/ui";
 import { cms } from "@/lib/api/client";
 import { cmsErrorMessage } from "@/lib/cms/errors";
 import { revalidatePublic } from "@/lib/cms/revalidate";
@@ -12,12 +12,11 @@ import {
   cmsErrorOf,
   type CmsError,
   type CmsPagination,
-  type CmsSpiceAuditItem,
-  type CmsSpiceAuditQuery,
-  type CmsSpiceVerdict,
+  type CmsTemperatureAuditItem,
+  type CmsTemperatureAuditQuery,
+  type CmsTemperatureVerdict,
   type UpdateProblemBody,
 } from "@/lib/cms/types";
-import type { Spice } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 
@@ -25,23 +24,23 @@ const PAGE_SIZE = 20;
 const MIN_VOTES = 10;
 const THRESHOLD = 0.3;
 
-const VERDICTS: { value: CmsSpiceVerdict; label: string; stat: string; chip: string }[] = [
-  { value: "raise", label: "맵기 상향 검토", stat: "상향 검토", chip: "bg-red-100 text-red-700" },
-  { value: "lower", label: "맵기 하향 검토", stat: "하향 검토", chip: "bg-sky-100 text-sky-700" },
+const VERDICTS: { value: CmsTemperatureVerdict; label: string; stat: string; chip: string }[] = [
+  { value: "raise", label: "온도 상향 검토", stat: "상향 검토", chip: "bg-red-100 text-red-700" },
+  { value: "lower", label: "온도 하향 검토", stat: "하향 검토", chip: "bg-sky-100 text-sky-700" },
   { value: "ok", label: "적정", stat: "적정", chip: "bg-emerald-100 text-emerald-700" },
   { value: "insufficient", label: "표본 부족", stat: "표본 부족", chip: "bg-gray-100 text-gray-500" },
 ];
 const VERDICT_OF = Object.fromEntries(VERDICTS.map((v) => [v.value, v])) as Record<
-  CmsSpiceVerdict,
+  CmsTemperatureVerdict,
   (typeof VERDICTS)[number]
 >;
 
-type Counts = Record<CmsSpiceVerdict, number>;
+type Counts = Record<CmsTemperatureVerdict, number>;
 
 type CountsResult = { key: number; ok: true; counts: Counts } | { key: number; ok: false; message: string };
 
 type ListResult =
-  | { key: string; ok: true; items: CmsSpiceAuditItem[]; pagination: CmsPagination }
+  | { key: string; ok: true; items: CmsTemperatureAuditItem[]; pagination: CmsPagination }
   | { key: string; ok: false; message: string };
 
 class CountError extends Error {
@@ -51,8 +50,8 @@ class CountError extends Error {
 }
 
 /** 판정별 문제 수만 필요하므로 size=1로 요청하고 pagination.total을 쓴다. */
-async function countVerdict(verdict: CmsSpiceVerdict): Promise<number> {
-  const { data, error, response } = await cms.GET("/cms/v1/problems/spice-audit", {
+async function countVerdict(verdict: CmsTemperatureVerdict): Promise<number> {
+  const { data, error, response } = await cms.GET("/cms/v1/problems/temperature-audit", {
     params: { query: { verdict, page: 1, size: 1 } },
   });
   if (!data) throw new CountError(cmsErrorOf(error, response));
@@ -65,7 +64,7 @@ async function loadCounts(): Promise<Counts> {
 }
 
 /** URL 쿼리 → API 쿼리. 알 수 없는 값은 버린다. */
-function readQuery(sp: URLSearchParams): Required<Pick<CmsSpiceAuditQuery, "page" | "size">> & CmsSpiceAuditQuery {
+function readQuery(sp: URLSearchParams): Required<Pick<CmsTemperatureAuditQuery, "page" | "size">> & CmsTemperatureAuditQuery {
   const verdictRaw = sp.get("verdict");
   const verdict = VERDICTS.find((v) => v.value === verdictRaw)?.value;
   const pageNum = Number(sp.get("page"));
@@ -73,9 +72,7 @@ function readQuery(sp: URLSearchParams): Required<Pick<CmsSpiceAuditQuery, "page
   return { page, size: PAGE_SIZE, verdict };
 }
 
-function toSpice(n: number): Spice {
-  return Math.min(5, Math.max(1, Math.round(n))) as Spice;
-}
+
 
 /** 부호 포함 소수 둘째 자리. 반올림해서 0이면 부호 없이. */
 function formatSkew(skew: number): string {
@@ -88,7 +85,7 @@ function pct(n: number, total: number): string {
   return `${total ? (n / total) * 100 : 0}%`;
 }
 
-function VoteBar({ votes }: { votes: CmsSpiceAuditItem["votes"] }) {
+function VoteBar({ votes }: { votes: CmsTemperatureAuditItem["votes"] }) {
   const { easier, fit, harder, total } = votes;
   if (total === 0) return <span className="text-xs text-gray-400">투표 없음</span>;
   const rate = (n: number) => Math.round((n / total) * 100);
@@ -96,8 +93,8 @@ function VoteBar({ votes }: { votes: CmsSpiceAuditItem["votes"] }) {
     <div className="w-48">
       <div
         className="flex h-2.5 overflow-hidden rounded-full bg-gray-100"
-        title={`덜 매워요 ${easier} · 딱 좋아요 ${fit} · 더 매워요 ${harder}`}
-        aria-label={`덜 매워요 ${rate(easier)}%, 딱 좋아요 ${rate(fit)}%, 더 매워요 ${rate(harder)}%`}
+        title={`덜 뜨거워요 ${easier} · 딱 좋아요 ${fit} · 더 뜨거워요 ${harder}`}
+        aria-label={`덜 뜨거워요 ${rate(easier)}%, 딱 좋아요 ${rate(fit)}%, 더 뜨거워요 ${rate(harder)}%`}
         role="img"
       >
         <div className="bg-sky-400" style={{ width: pct(easier, total) }} />
@@ -114,7 +111,7 @@ function VoteBar({ votes }: { votes: CmsSpiceAuditItem["votes"] }) {
   );
 }
 
-export default function CmsSpiceAudit() {
+export default function CmsTemperatureAudit() {
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -135,7 +132,7 @@ export default function CmsSpiceAudit() {
     },
     [pathname, router, searchParams],
   );
-  const selectVerdict = (v: CmsSpiceVerdict | undefined) => replaceQuery({ verdict: v });
+  const selectVerdict = (v: CmsTemperatureVerdict | undefined) => replaceQuery({ verdict: v });
 
   // ── 판정별 수치 ──
   const [countsToken, setCountsToken] = useState(0);
@@ -148,7 +145,7 @@ export default function CmsSpiceAudit() {
       },
       (e: unknown) => {
         if (!alive) return;
-        console.error("[cms] spice-audit counts failed", e);
+        console.error("[cms] temperature-audit counts failed", e);
         const info = e instanceof CountError ? e.info : undefined;
         // 세션이 만료됐으면 게이트가 로그인 화면으로 보낸다.
         if (info?.status === 401) void refreshCmsSession();
@@ -173,19 +170,19 @@ export default function CmsSpiceAudit() {
   useEffect(() => {
     let alive = true;
     cms
-      .GET("/cms/v1/problems/spice-audit", { params: { query } })
+      .GET("/cms/v1/problems/temperature-audit", { params: { query } })
       .then(({ data, error, response }) => {
         if (!alive) return;
         if (data) setResult({ key: requestKey, ok: true, items: data.data, pagination: data.pagination });
         else {
           const err = cmsErrorOf(error, response);
-          console.error("[cms] GET /cms/v1/problems/spice-audit failed", err);
+          console.error("[cms] GET /cms/v1/problems/temperature-audit failed", err);
           if (err.status === 401) void refreshCmsSession();
           setResult({ key: requestKey, ok: false, message: cmsErrorMessage(err.code, "목록을 불러오지 못했어요.") });
         }
       })
       .catch((e) => {
-        console.error("[cms] GET /cms/v1/problems/spice-audit failed", e);
+        console.error("[cms] GET /cms/v1/problems/temperature-audit failed", e);
         if (alive) setResult({ key: requestKey, ok: false, message: "목록을 불러오지 못했어요." });
       });
     return () => {
@@ -194,17 +191,17 @@ export default function CmsSpiceAudit() {
   }, [query, requestKey]);
   const loading = result?.key !== requestKey;
 
-  // ── 맵기 바로 적용 (행 안의 인라인 확인) ──
+  // ── 온도 바로 적용 (행 안의 인라인 확인) ──
   const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const [applyingId, setApplyingId] = useState<string | null>(null);
   const [rowError, setRowError] = useState<{ id: string; message: string; details: string[] } | null>(null);
 
-  async function applySpice(p: CmsSpiceAuditItem) {
-    if (p.suggestedSpice === null) return;
+  async function applyTemperature(p: CmsTemperatureAuditItem) {
+    if (p.suggestedTemperature === null) return;
     setApplyingId(p.id);
     setRowError(null);
     try {
-      const body: UpdateProblemBody = { spice: p.suggestedSpice };
+      const body: UpdateProblemBody = { temperature: p.suggestedTemperature };
       const { error, response } = await cms.PATCH("/cms/v1/problems/{id}", {
         params: { path: { id: p.id } },
         body,
@@ -213,7 +210,7 @@ export default function CmsSpiceAudit() {
         const err = cmsErrorOf(error, response);
         console.error("[cms] PATCH /cms/v1/problems/{id} failed", err);
         if (err.status === 401) void refreshCmsSession();
-        setRowError({ id: p.id, message: cmsErrorMessage(err.code, "맵기를 바꾸지 못했어요."), details: err.details });
+        setRowError({ id: p.id, message: cmsErrorMessage(err.code, "온도를 바꾸지 못했어요."), details: err.details });
         return;
       }
       setConfirmingId(null);
@@ -227,7 +224,7 @@ export default function CmsSpiceAudit() {
       setCountsToken((n) => n + 1);
     } catch (e) {
       console.error("[cms] PATCH /cms/v1/problems/{id} failed", e);
-      setRowError({ id: p.id, message: "맵기를 바꾸지 못했어요.", details: [] });
+      setRowError({ id: p.id, message: "온도를 바꾸지 못했어요.", details: [] });
     } finally {
       setApplyingId(null);
     }
@@ -285,10 +282,10 @@ export default function CmsSpiceAudit() {
       <Card title="판정 기준">
         <ul className="list-disc space-y-1 pl-5 text-sm text-gray-600">
           <li>판정은 서버가 계산합니다.</li>
-          <li>쏠림 지수 = (더 매워요 − 덜 매워요) ÷ 전체 투표. +면 현재 맵기보다 실제로 더 어렵다는 뜻입니다.</li>
+          <li>쏠림 지수 = (더 뜨거워요 − 덜 뜨거워요) ÷ 전체 투표. +면 현재 온도보다 실제로 더 어렵다는 뜻입니다.</li>
           <li>
             투표 {MIN_VOTES}건 미만(투표 없음 포함)은 표본 부족. {MIN_VOTES}건 이상에서 쏠림 지수가 +{THRESHOLD} 이상이면
-            상향, −{THRESHOLD} 이하면 하향 검토이고 (경계 포함) 한 단계씩 맵기를 제안합니다. 나머지는 적정입니다.
+            상향, −{THRESHOLD} 이하면 하향 검토이고 (경계 포함) 10°씩 올리거나 내린 온도를 제안합니다. 나머지는 적정입니다.
           </li>
           <li>목록은 상향·하향 검토 → 적정 → 표본 부족 순, 그 안에서 쏠림이 큰 순입니다.</li>
         </ul>
@@ -328,11 +325,11 @@ export default function CmsSpiceAudit() {
               <tr>
                 <th className="px-3 py-2 font-medium">플랫폼</th>
                 <th className="px-3 py-2 font-medium">제목</th>
-                <th className="px-3 py-2 font-medium">현재 맵기</th>
-                <th className="px-3 py-2 font-medium">투표 (덜 / 딱 / 더 매워요)</th>
+                <th className="px-3 py-2 font-medium">현재 온도</th>
+                <th className="px-3 py-2 font-medium">투표 (덜 / 딱 / 더 뜨거워요)</th>
                 <th className="px-3 py-2 text-right font-medium">쏠림</th>
                 <th className="px-3 py-2 font-medium">판정</th>
-                <th className="px-3 py-2 font-medium">제안 맵기</th>
+                <th className="px-3 py-2 font-medium">제안 온도</th>
               </tr>
             </thead>
             <tbody>
@@ -377,7 +374,7 @@ export default function CmsSpiceAudit() {
                         <div className="text-xs text-gray-400">{p.externalId}</div>
                       </td>
                       <td className="px-3 py-2">
-                        <SpiceBadge s={toSpice(p.spice)} />
+                        <TempBadge t={p.temperature} />
                       </td>
                       <td className="px-3 py-2">
                         <VoteBar votes={p.votes} />
@@ -389,20 +386,20 @@ export default function CmsSpiceAudit() {
                         </span>
                       </td>
                       <td className="whitespace-nowrap px-3 py-2">
-                        {p.suggestedSpice === null ? (
+                        {p.suggestedTemperature === null ? (
                           <span className="text-xs text-gray-300">–</span>
                         ) : (
                           <div className="flex flex-wrap items-center gap-2">
-                            <SpiceBadge s={toSpice(p.suggestedSpice)} />
+                            <TempBadge t={p.suggestedTemperature} />
                             {confirming ? (
                               <span className="inline-flex items-center gap-1">
                                 <button
                                   type="button"
-                                  onClick={() => void applySpice(p)}
+                                  onClick={() => void applyTemperature(p)}
                                   disabled={applying}
                                   className="rounded bg-slate-900 px-2 py-1 text-xs font-medium text-white hover:bg-slate-700 disabled:opacity-50"
                                 >
-                                  {applying ? "바꾸는 중…" : `${p.spice} → ${p.suggestedSpice} 확인`}
+                                  {applying ? "바꾸는 중…" : `${p.temperature} → ${p.suggestedTemperature} 확인`}
                                 </button>
                                 <button
                                   type="button"
@@ -426,7 +423,7 @@ export default function CmsSpiceAudit() {
                                 disabled={applyingId !== null}
                                 className="rounded border border-gray-300 px-2 py-1 text-xs text-gray-700 hover:bg-gray-100 disabled:opacity-40"
                               >
-                                맵기 {p.suggestedSpice}로 변경
+                                온도 {p.suggestedTemperature}°로 변경
                               </button>
                             )}
                           </div>

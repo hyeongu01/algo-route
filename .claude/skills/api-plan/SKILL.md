@@ -44,7 +44,7 @@ Workers run simultaneously in separate git worktrees and are merged afterwards, 
 
 - **T0 foundation** (always first, run alone): API client(s), shared fetch helpers, error handling, type aliases from the schema, mapping functions schema → domain types. Anything two tasks would both touch belongs here.
 - **T1…Tn**: vertical slices (one screen/feature each). Every file appears in exactly one task's `owns` list. If two tasks need the same file, move that change into T0 or merge the tasks.
-- Size each task so one agent can finish it in one session (roughly a page or feature, a handful of files).
+- Size each task so one agent can finish it in one session (roughly a page or feature, a handful of files). Don't split finer than that just to get more parallel workers: each worker has a fixed token cost, and `/api-implement` bundles small tasks into one worker anyway.
 - Group into waves: wave 1 = T0; wave 2 = everything depending only on T0; etc.
 - Removing a mock file is part of the last task that uses it; if several use it, put the deletion in a final cleanup task.
 
@@ -65,7 +65,7 @@ Write `docs/api-plans/<plan-name>.md` using exactly this template (the implement
 <what changes for the user, 2-4 lines>
 
 ## 결정 사항
-<data fetching location, caching, auth handling, error UX — with the Next docs file you based it on>
+<data fetching location, caching, auth handling, error UX — with the Next docs file you based it on. Workers won't re-read the Next docs, so write the decision concretely enough to code from (API names, where `<Suspense>` goes, cache tags).>
 
 ## 화면 ↔ 엔드포인트 매핑
 | 화면/컴포넌트 | 현재 데이터 소스 | 엔드포인트 | 비고 |
@@ -82,6 +82,7 @@ Write `docs/api-plans/<plan-name>.md` using exactly this template (the implement
 - owns: <exact file paths, new files marked (new)>
 - reads: <files to look at but not edit>
 - endpoints: <paths["..."]["get"], ...>
+- schema: <component/operation names the worker should grep for, e.g. CmsTagResponse, CreateTagBody — so it never reads the whole schema file>
 - steps: <numbered, concrete>
 - done-when: <checkable: `npx tsc --noEmit` passes, `npm run lint` passes, page X renders data from API, mock Y no longer imported ...>
 

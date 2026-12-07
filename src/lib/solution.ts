@@ -1,10 +1,10 @@
-import type { Spice } from "./types";
+import { bandOf, type TempBand } from "./temperature";
 
 // 목업 분석: 실제 AI 분석을 붙이기 전까지 코드 텍스트를 휴리스틱으로 훑는다.
 // 정확한 복잡도 판정이 아니라 "추정"이며, 화면에도 그렇게 표기한다.
 
-/** 맵기별 권장 풀이 시간(분). */
-export const EXPECTED_MIN: Record<Spice, number> = { 1: 15, 2: 25, 3: 40, 4: 60, 5: 90 };
+/** 온도 구간별 권장 풀이 시간(분). */
+export const EXPECTED_MIN: Record<TempBand, number> = { 1: 15, 2: 25, 3: 40, 4: 60, 5: 90 };
 
 export type Lang = "java" | "python" | "cpp" | "javascript";
 export const LANGS: { v: Lang; label: string }[] = [
@@ -96,7 +96,7 @@ function hasRecursion(code: string, lang: Lang): boolean {
   return false;
 }
 
-export function analyze(code: string, seconds: number, spice: Spice, tags: string[], lang: Lang = "python"): Analysis {
+export function analyze(code: string, seconds: number, temperature: number, tags: string[], lang: Lang = "python"): Analysis {
   const depth = loopDepth(code);
   const recursion = hasRecursion(code, lang);
   const memo = /lru_cache|memo|\bcache\b|\bdp\b/i.test(code);
@@ -117,7 +117,7 @@ export function analyze(code: string, seconds: number, spice: Spice, tags: strin
     else unchecked.push(tag);
   }
 
-  const expectedMin = EXPECTED_MIN[spice];
+  const expectedMin = EXPECTED_MIN[bandOf(temperature)];
   const min = seconds / 60;
   const pace = min <= expectedMin * 0.7 ? "fast" : min <= expectedMin * 1.3 ? "normal" : "slow";
 
@@ -129,7 +129,7 @@ export function analyze(code: string, seconds: number, spice: Spice, tags: strin
   const missing = patterns.filter((p) => !p.found).map((p) => p.tag);
   if (missing.length) tips.push(`이 문제의 대표 키워드(${missing.join(", ")}) 패턴이 코드에서 보이지 않아요. 다른 접근으로 푼 거라면 비교해보면 좋아요.`);
   if (pace === "slow") tips.push(`권장 시간(${expectedMin}분)보다 오래 걸렸어요. 막혔던 지점을 메모에 정리해두면 복습할 때 도움이 돼요.`);
-  if (pace === "fast") tips.push("권장 시간보다 빨리 풀었어요! 이 맵기가 너무 순하게 느껴졌다면 아래에서 알려주세요.");
+  if (pace === "fast") tips.push("권장 시간보다 빨리 풀었어요! 이 온도가 너무 미지근하게 느껴졌다면 아래에서 알려주세요.");
   if (!tips.length) tips.push("눈에 띄는 개선 포인트는 발견되지 않았어요. 엣지 케이스(빈 입력, 중복 값)만 한 번 더 확인해보세요.");
 
   return {

@@ -4,9 +4,11 @@ import Link from "next/link";
 import { useRecords } from "@/lib/records";
 import { problemHref } from "@/lib/slug";
 import { useEffect, useMemo, useState } from "react";
-import { Card, PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
-import { SPICE_LEVELS } from "@/lib/spice";
-import { fetchProblemPage, type PaginationResponse, type ProblemListQuery } from "@/lib/api/problems";
+import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
+import { TEMP_BANDS } from "@/lib/temperature";
+import Thermometer from "./Thermometer";
+import { fetchProblemPage, type PaginationResponse, type ProblemListQuery, type TemperatureVoteValue } from "@/lib/api/problems";
+import { putTemperatureVote } from "@/lib/api/attempts";
 import type { Tag as ApiTag } from "@/lib/api/tags";
 import { useTagNames } from "@/lib/api/tags.client";
 import { useSession } from "@/lib/auth/client";
@@ -39,11 +41,17 @@ function Pills<T extends string>({ value, onChange, options }: { value: T; onCha
   );
 }
 
-// 체감 난이도 투표 (목업: 브라우저 상태에만 저장)
+function omit<T>(obj: Record<string, T>, key: string): Record<string, T> {
+  const out = { ...obj };
+  delete out[key];
+  return out;
+}
+
+// 체감 온도 투표 (로그인 사용자만, 서버에 저장)
 const VOTES = [
-  { v: "easier", label: "덜 매워요" },
+  { v: "easier", label: "덜 뜨거워요" },
   { v: "fit", label: "딱 좋아요" },
-  { v: "harder", label: "더 매워요" },
+  { v: "harder", label: "더 뜨거워요" },
 ] as const;
 
 /** 한 조건(key)에 대해 받아온 목록. key가 현재 조건과 다르면 아직 로딩 중. */
@@ -96,12 +104,23 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   const tagName = useTagNames();
   const [platform, setPlatform] = useState<Platform | "all">("all");
   const [status, setStatus] = useState<Status | "all">("all");
-  const [sort, setSort] = useState<Sort>("spice-asc");
+  const [sort, setSort] = useState<Sort>("temperature-asc");
   const [tags, setTags] = useState<string[]>([]);
   const [q, setQ] = useState("");
   const [debouncedQ, setDebouncedQ] = useState("");
   const [retry, setRetry] = useState(0);
-  const [votes, setVotes] = useState<Record<string, string>>({});
+  const [votes, setVotes] = useState<Record<string, TemperatureVoteValue>>({});
+  const [voteErrors, setVoteErrors] = useState<Record<string, string>>({});
+
+  const vote = (id: string, v: TemperatureVoteValue) => {
+    const prev = votes[id];
+    setVotes((cur) => ({ ...cur, [id]: v }));
+    setVoteErrors((cur) => omit(cur, id));
+    putTemperatureVote(id, v).catch((e: unknown) => {
+      setVotes((cur) => (prev ? { ...cur, [id]: prev } : omit(cur, id)));
+      setVoteErrors((cur) => ({ ...cur, [id]: e instanceof Error ? e.message : "저장하지 못했어요" }));
+    });
+  };
 
   // 검색어 300ms 디바운스 (결정 사항 4)
   useEffect(() => {
@@ -125,8 +144,11 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
   useEffect(() => {
     let cancelled = false;
     fetchProblemPage({ ...query, page: 1 }).then(
-      ({ items, pagination }) => {
-        if (!cancelled) setList({ key, items, pagination, error: false });
+      ({ items, pagination, myVotes }) => {
+        if (cancelled) return;
+        setList({ key, items, pagination, error: false });
+        setVotes(myVotes);
+        setVoteErrors({});
       },
       (e: unknown) => {
         console.error(e);
@@ -167,8 +189,9 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
     const page = list.pagination.page + 1;
     setMore({ key: requestKey, error: false });
     fetchProblemPage({ ...query, page }).then(
-      ({ items, pagination }) => {
+      ({ items, pagination, myVotes }) => {
         setList((cur) => (cur.key === requestKey ? { ...cur, items: appendUnique(cur.items, items), pagination } : cur));
+        setVotes((cur) => ({ ...myVotes, ...cur }));
         setMore((cur) => (cur?.key === requestKey ? null : cur));
       },
       (e: unknown) => {
@@ -239,8 +262,8 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
             <label className="flex items-center gap-2 text-sm text-gray-500">
               정렬
               <select value={sort} onChange={(e) => setSort(e.target.value as Sort)} className="rounded-md border border-gray-300 px-2 py-1.5 text-sm text-gray-800">
-                <option value="spice-asc">맵기 낮은 순 (순한맛 → 매운맛)</option>
-                <option value="spice-desc">맵기 높은 순 (매운맛 → 순한맛)</option>
+                <option value="temperature-asc">온도 낮은 순 (차가움 → 펄펄)</option>
+                <option value="temperature-desc">온도 높은 순 (펄펄 → 차가움)</option>
                 <option value="title">제목 순</option>
               </select>
             </label>
@@ -266,9 +289,10 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
 
       <div className="flex flex-wrap gap-3 text-xs text-gray-500">
         <span>{loading ? "불러오는 중…" : total !== null ? `${rows.length}개 표시 (전체 ${total}개 중 ${list.items.length}개 불러옴)` : `${rows.length}개 표시`}</span>
-        {SPICE_LEVELS.map((l) => (
-          <span key={l.level}>
-            🌶{l.level} {l.name}({l.ramen})
+        {TEMP_BANDS.map((b) => (
+          <span key={b.band} className="inline-flex items-center gap-1">
+            <Thermometer t={(b.min + b.max) / 2} size={12} />
+            {b.min}~{b.max}° {b.name}
           </span>
         ))}
       </div>
@@ -279,7 +303,7 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
             <li key={p.id} className="space-y-2 px-5 py-3">
               <div className="flex flex-wrap items-center gap-2">
                 <PlatformBadge p={p.platform} />
-                <SpiceBadge s={p.spice} />
+                <TempBadge t={p.temperature} />
                 <span className={`rounded px-2 py-0.5 text-xs font-medium ${STATUS[p.status].chip}`}>
                   {STATUS[p.status].label}
                   {p.attempts > 1 ? ` · ${p.attempts}회` : ""}
@@ -293,18 +317,19 @@ export default function ProblemExplorer({ tags: allTags }: { tags: ApiTag[] }) {
                 {p.tags.map((t) => (
                   <Tag key={t}>{tagName(t)}</Tag>
                 ))}
-                {p.status === "solved" && (
+                {authed && p.status === "solved" && (
                   <span className="ml-auto flex items-center gap-1 text-xs text-gray-400">
-                    이 문제, 얼마나 매웠나요?
+                    이 문제, 체감 온도는?
                     {VOTES.map((o) => (
                       <button
                         key={o.v}
-                        onClick={() => setVotes((cur) => ({ ...cur, [p.id]: o.v }))}
+                        onClick={() => vote(p.id, o.v)}
                         className={`rounded px-2 py-0.5 ${votes[p.id] === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
                       >
                         {o.label}
                       </button>
                     ))}
+                    {voteErrors[p.id] && <span className="text-red-500">{voteErrors[p.id]}</span>}
                   </span>
                 )}
               </div>

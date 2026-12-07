@@ -3,10 +3,12 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AnalysisView from "@/components/AnalysisView";
-import { Card, PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
+import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import MemoEditor from "@/components/MemoEditor";
 import { EDITOR_SIZES, useDefaultLang, useEditorSize } from "@/lib/prefs";
 import { useProblemAttempts, type SolveRecord } from "@/lib/api/attempts";
+import type { TemperatureVoteValue } from "@/lib/api/problems";
+import { useSession } from "@/lib/auth/client";
 import { useTagNames } from "@/lib/api/tags.client";
 import { problemHref } from "@/lib/slug";
 import { analyze, fmtTime, LANGS, type Analysis, type Lang } from "@/lib/solution";
@@ -20,9 +22,9 @@ type Phase = "idle" | "solving" | "done" | "gaveup";
 const BLOCKERS = ["문제 이해", "접근법이 안 떠오름", "구현", "시간 초과/효율", "엣지 케이스"];
 
 const VOTES = [
-  { v: "easier", label: "덜 매워요" },
+  { v: "easier", label: "덜 뜨거워요" },
   { v: "fit", label: "딱 좋아요" },
-  { v: "harder", label: "더 매워요" },
+  { v: "harder", label: "더 뜨거워요" },
 ] as const;
 
 function CodePanel({
@@ -80,7 +82,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [memo, setMemo] = useState("");
   const [result, setResult] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [vote, setVote] = useState<string | null>(null);
   const defaultLang = useDefaultLang();
   const [chosenLang, setLang] = useState<Lang | null>(null);
   const lang = chosenLang ?? defaultLang;
@@ -92,7 +93,24 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [failedSaved, setFailedSaved] = useState(false);
   /** 포기 시점에 저장을 미뤘는지 (= 저장 후 수정 불가: 로그인 상태) */
   const [deferFailed, setDeferFailed] = useState(false);
-  const { save, editable } = useProblemAttempts(problem);
+  const { save, editable, myVote, vote: saveVote } = useProblemAttempts(problem);
+  const session = useSession();
+  const authed = session.status === "authenticated";
+  // 낙관적 표시: 클릭한 값을 먼저 보여주고, 실패하면 되돌린다 (null = 서버 값 사용)
+  const [pendingVote, setPendingVote] = useState<TemperatureVoteValue | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
+  const vote = pendingVote ?? myVote;
+  const castVote = (v: TemperatureVoteValue) => {
+    setPendingVote(v);
+    setVoteError(null);
+    saveVote(v).then(
+      () => setPendingVote(null),
+      (e: unknown) => {
+        setPendingVote(null);
+        setVoteError(e instanceof Error ? e.message : "저장하지 못했어요");
+      },
+    );
+  };
   const tagName = useTagNames();
   const failedAt = useRef("");
   const startedAt = useRef(0);
@@ -151,7 +169,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const finish = async () => {
     if (saving) return;
     const total = base.current + (paused ? 0 : since(startedAt.current));
-    const a = analyze(result, total, problem.spice, problem.tags, lang);
+    const a = analyze(result, total, problem.temperature, problem.tags, lang);
     const ok = await persist({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
     if (!ok) return;
     setSeconds(total);
@@ -183,7 +201,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
       <div className="fixed inset-0 z-50 flex flex-col bg-gray-50">
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 border-b border-gray-200 bg-white px-4 py-2">
           <span className="max-w-[40vw] truncate text-sm font-semibold">{problem.title}</span>
-          <SpiceBadge s={problem.spice} />
+          <TempBadge t={problem.temperature} />
           <div className="flex items-center gap-1.5 rounded-md bg-slate-900 px-2 py-1 font-mono text-xs text-white">
             <span>⏱ {fmtTime(seconds)}</span>
             <button onClick={() => setPaused((p) => !p)} className="text-slate-300 hover:text-white" aria-label={paused ? "타이머 재개" : "타이머 일시정지"}>
@@ -251,7 +269,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
         <div className="min-w-0 flex-1 space-y-2">
           <div className="flex flex-wrap items-center gap-2">
             <PlatformBadge p={problem.platform} />
-            <SpiceBadge s={problem.spice} />
+            <TempBadge t={problem.temperature} />
           </div>
           <h1 className="text-2xl font-bold">{problem.title}</h1>
           <div className="flex flex-wrap gap-1">
@@ -286,7 +304,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
         <Card>
           <p className="text-sm text-gray-500">
             문제 링크에서 문제를 확인한 뒤 <b>풀이 시작</b>을 누르면 타이머가 켜지고, 화면이 메모장과 풀이장만 크게 보이는 집중 모드로 바뀝니다.
-            권장 풀이 시간은 이 맵기 기준 약 {analyze("", 0, problem.spice, []).expectedMin}분입니다.
+            권장 풀이 시간은 이 온도 기준 약 {analyze("", 0, problem.temperature, []).expectedMin}분입니다.
           </p>
         </Card>
       )}
@@ -307,17 +325,25 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
           <AnalysisView analysis={analysis} />
 
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
-            이 문제, 얼마나 매웠나요? (<SpiceBadge s={problem.spice} /> 기준)
-            {VOTES.map((o) => (
-              <button
-                key={o.v}
-                onClick={() => setVote(o.v)}
-                className={`rounded px-3 py-1 text-xs ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              >
-                {o.label}
-              </button>
-            ))}
-            {vote && <span className="text-xs text-emerald-600">의견이 기록되었어요 (목업)</span>}
+            이 문제, 체감 온도는 어땠나요? (<TempBadge t={problem.temperature} /> 기준)
+            {authed ? (
+              <>
+                {VOTES.map((o) => (
+                  <button
+                    key={o.v}
+                    onClick={() => castVote(o.v)}
+                    
+                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
+                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
+              </>
+            ) : (
+              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
+            )}
           </div>
         </Card>
       )}
@@ -367,10 +393,10 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                   </div>
                 )}
                 {deferFailed && failedSaved && (
-                  <div className="mt-1 text-xs text-emerald-600">{blocker ? `‘${blocker}’ 기록됨` : "기록됨"} — 이후 추천에 반영됩니다 (목업)</div>
+                  <div className="mt-1 text-xs text-emerald-600">{blocker ? `‘${blocker}’ 기록됨` : "기록됨"} — 이후 추천에 반영됩니다</div>
                 )}
                 {!deferFailed && blocker && failedSaved && (
-                  <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다 (목업)</div>
+                  <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다</div>
                 )}
               </div>
             </div>
@@ -380,7 +406,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                 <ul className="space-y-2">
                   {related.map((r) => (
                     <li key={r.id} className="flex flex-wrap items-center gap-2 text-sm">
-                      <SpiceBadge s={r.spice} />
+                      <TempBadge t={r.temperature} />
                       <Link href={problemHref(r.id)} className="font-medium hover:text-indigo-600 hover:underline">
                         {r.title}
                       </Link>
@@ -389,22 +415,30 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                   ))}
                 </ul>
               ) : (
-                <p className="text-sm text-gray-400">비슷한 키워드의 더 순한 문제가 아직 없어요.</p>
+                <p className="text-sm text-gray-400">비슷한 키워드의 덜 뜨거운 문제가 아직 없어요.</p>
               )}
             </div>
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
-            이 문제, 얼마나 매운 것 같나요? (<SpiceBadge s={problem.spice} /> 기준)
-            {VOTES.map((o) => (
-              <button
-                key={o.v}
-                onClick={() => setVote(o.v)}
-                className={`rounded px-3 py-1 text-xs ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              >
-                {o.label}
-              </button>
-            ))}
-            {vote && <span className="text-xs text-emerald-600">의견이 기록되었어요 (목업)</span>}
+            이 문제, 체감 온도는 어떤 것 같나요? (<TempBadge t={problem.temperature} /> 기준)
+            {authed ? (
+              <>
+                {VOTES.map((o) => (
+                  <button
+                    key={o.v}
+                    onClick={() => castVote(o.v)}
+                    disabled={!failedSaved}
+                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
+                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
+              </>
+            ) : (
+              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
+            )}
           </div>
         </Card>
       )}

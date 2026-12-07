@@ -3,7 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { PlatformBadge, SpiceBadge, Tag } from "@/components/ui";
+import { PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import { cms } from "@/lib/api/client";
 import { toDate } from "@/lib/api/types";
 import { cmsErrorMessage } from "@/lib/cms/errors";
@@ -17,7 +17,6 @@ import {
   type CmsProblemSort,
   type CmsTag,
 } from "@/lib/cms/types";
-import type { Spice } from "@/lib/types";
 
 const PAGE_SIZE = 20;
 const SEARCH_DEBOUNCE_MS = 300;
@@ -30,7 +29,7 @@ const PLATFORM_OPTIONS: { value: CmsPlatform; label: string }[] = [
 const SORT_OPTIONS: { value: CmsProblemSort; label: string }[] = [
   { value: "updated-desc", label: "최근 수정순" },
   { value: "created-desc", label: "최근 등록순" },
-  { value: "spice-asc", label: "맵기 낮은순" },
+  { value: "temperature-asc", label: "온도 낮은순" },
   { value: "title", label: "제목순" },
 ];
 const DEFAULT_SORT: CmsProblemSort = "updated-desc";
@@ -63,9 +62,7 @@ function readQuery(sp: URLSearchParams): Required<Pick<CmsProblemListQuery, "pag
   return { page, size: PAGE_SIZE, sort, platform, q, tags: tag ? [tag] : undefined, incomplete };
 }
 
-function toSpice(n: number): Spice {
-  return Math.min(5, Math.max(1, Math.round(n))) as Spice;
-}
+
 
 function DoneMark({ done, label }: { done: boolean; label: string }) {
   return (
@@ -278,7 +275,7 @@ export default function CmsProblemTable() {
             <tr>
               <th className="px-3 py-2 font-medium">플랫폼</th>
               <th className="px-3 py-2 font-medium">제목</th>
-              <th className="px-3 py-2 font-medium">맵기</th>
+              <th className="px-3 py-2 font-medium">온도</th>
               <th className="px-3 py-2 font-medium">태그</th>
               <th className="px-3 py-2 text-center font-medium">요약</th>
               <th className="px-3 py-2 text-center font-medium">제한</th>
@@ -344,7 +341,7 @@ export default function CmsProblemTable() {
                       <div className="text-xs text-gray-400">{p.externalId}</div>
                     </td>
                     <td className="px-3 py-2">
-                      <SpiceBadge s={toSpice(p.spice)} />
+                      <TempBadge t={p.temperature} />
                     </td>
                     <td className="px-3 py-2">
                       <div className="flex flex-wrap gap-1">

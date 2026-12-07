@@ -3,7 +3,8 @@
 import { api } from "./client";
 import { toDate } from "./types";
 import type { components, operations } from "./api.schema";
-import type { Problem, Spice } from "@/lib/types";
+import type { Problem } from "@/lib/types";
+import { clampTemp, type Temperature } from "@/lib/temperature";
 
 type Schemas = components["schemas"];
 
@@ -12,6 +13,7 @@ export type ProblemDetail = Schemas["ProblemDetailResponse"];
 export type ProblemListQuery = NonNullable<operations["ProblemsController_list"]["parameters"]["query"]>;
 export type ApiPlatform = Schemas["Platform"];
 export type PaginationResponse = Schemas["PaginationResponse"];
+export type TemperatureVoteValue = Schemas["TemperatureVoteValue"];
 
 const PLATFORMS: readonly ApiPlatform[] = ["leetcode", "programmers"];
 
@@ -19,10 +21,10 @@ function isApiPlatform(v: string): v is ApiPlatform {
   return (PLATFORMS as readonly string[]).includes(v);
 }
 
-/** 스펙상 number(1~5 미명시, BR-3) → 1~5로 clamp. */
-function toSpice(n: number): Spice {
-  if (!Number.isFinite(n)) return 1;
-  return Math.min(5, Math.max(1, Math.round(n))) as Spice;
+/** 스펙은 0~100 정수지만, 방어적으로 정수·범위를 맞춘다. */
+function toTemperature(n: number): Temperature {
+  if (!Number.isFinite(n)) return 0;
+  return clampTemp(n);
 }
 
 /** API 응답 → Problem. `my`가 없으면(비로그인) unsolved/0/"". */
@@ -35,7 +37,7 @@ export function toProblem(item: ProblemListItem | ProblemDetail): Problem {
     title: item.title,
     url: item.url,
     tags: item.tags.map((t) => t.slug),
-    spice: toSpice(item.spice),
+    temperature: toTemperature(item.temperature),
     status: my?.status ?? "unsolved",
     attempts: my?.attemptCount ?? 0,
     // firstDate는 API에 없으므로 lastDate와 같게 둔다.
@@ -70,8 +72,13 @@ export function apiErrorMessage(error: unknown, response: Response | undefined, 
  */
 export async function fetchProblemPage(
   query: ProblemListQuery,
-): Promise<{ items: Problem[]; pagination: PaginationResponse }> {
+): Promise<{ items: Problem[]; pagination: PaginationResponse; myVotes: Record<string, TemperatureVoteValue> }> {
   const { data, error, response } = await api.GET("/api/v1/problems", { params: { query } });
   if (!data) throw new Error(apiErrorMessage(error, response, "GET /api/v1/problems"));
-  return { items: data.data.map(toProblem), pagination: data.pagination };
+  const items = data.data.map(toProblem);
+  const myVotes: Record<string, TemperatureVoteValue> = {};
+  data.data.forEach((d, i) => {
+    if (d.my?.myVote) myVotes[items[i].id] = d.my.myVote;
+  });
+  return { items, pagination: data.pagination, myVotes };
 }

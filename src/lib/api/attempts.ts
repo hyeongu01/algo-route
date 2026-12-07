@@ -32,7 +32,7 @@ export function toSolveRecord(a: AttemptResponse, problem: Problem): SolveRecord
     at: toDate(a.createdAt).toISOString(),
     analysis:
       a.result === "solved" && a.seconds != null
-        ? analyze(a.code, a.seconds, problem.spice, problem.tags, a.language)
+        ? analyze(a.code, a.seconds, problem.temperature, problem.tags, a.language)
         : null,
     blocker: a.blocker ?? undefined,
   };

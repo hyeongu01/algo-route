@@ -15,55 +15,34 @@ import {
   type CreateProblemBody,
   type UpdateProblemBody,
 } from "@/lib/cms/types";
-import { SPICE_LEVELS } from "@/lib/spice";
+import { TEMP_MAX, TEMP_MIN, bandInfo, formatTemp } from "@/lib/temperature";
+import Thermometer from "@/components/Thermometer";
 import { Card } from "@/components/ui";
-
-type LeetcodeMeta = NonNullable<CreateProblemBody["leetcode"]>;
-type ProgrammersMeta = NonNullable<CreateProblemBody["programmers"]>;
-type LeetcodeDifficulty = LeetcodeMeta["difficulty"];
 
 const PLATFORMS: { value: CmsPlatform; label: string; placeholder: string }[] = [
   { value: "leetcode", label: "LeetCode", placeholder: "slug (예: move-zeroes)" },
   { value: "programmers", label: "프로그래머스", placeholder: "문제 번호 (예: 42576)" },
 ];
 
-const DIFFICULTIES: { value: LeetcodeDifficulty; label: string }[] = [
-  { value: "easy", label: "Easy" },
-  { value: "medium", label: "Medium" },
-  { value: "hard", label: "Hard" },
-];
-
-const LEVELS = [0, 1, 2, 3, 4, 5];
-
 /** 입력 중인 폼 값 (요청 body는 이 값에서 CreateProblemBody/UpdateProblemBody로 만든다). */
 type FormValues = {
   platform: CmsPlatform;
   externalId: string;
   title: string;
-  spice: number;
+  temperature: number;
   tags: string[];
   summary: string;
   constraints: string;
-  questionId: string;
-  difficulty: LeetcodeDifficulty;
-  isPaidOnly: boolean;
-  level: string;
-  category: string;
 };
 
 const EMPTY: FormValues = {
   platform: "leetcode",
   externalId: "",
   title: "",
-  spice: 1,
+  temperature: 30,
   tags: [],
   summary: "",
   constraints: "",
-  questionId: "",
-  difficulty: "easy",
-  isPaidOnly: false,
-  level: "1",
-  category: "",
 };
 
 function valuesOf(p: CmsProblemDetail): FormValues {
@@ -71,30 +50,11 @@ function valuesOf(p: CmsProblemDetail): FormValues {
     platform: p.platform,
     externalId: p.externalId,
     title: p.title,
-    spice: p.spice,
+    temperature: p.temperature,
     tags: p.tags.map((t) => t.slug).sort(),
     summary: p.summary ?? "",
     constraints: p.constraints ?? "",
-    questionId: p.leetcode ? String(p.leetcode.questionId) : "",
-    difficulty: p.leetcode?.difficulty ?? "easy",
-    isPaidOnly: p.leetcode?.isPaidOnly ?? false,
-    level: p.programmers ? String(p.programmers.level) : "1",
-    category: p.programmers?.category ?? "",
   };
-}
-
-function leetcodeOf(v: FormValues): LeetcodeMeta {
-  return { questionId: Number(v.questionId), difficulty: v.difficulty, isPaidOnly: v.isPaidOnly };
-}
-
-function programmersOf(v: FormValues): ProgrammersMeta {
-  const category = v.category.trim();
-  return { level: Number(v.level), ...(category ? { category } : {}) };
-}
-
-/** 플랫폼에 맞는 정보 하나만 넣는다. */
-function metaOf(v: FormValues): Pick<CreateProblemBody, "leetcode" | "programmers"> {
-  return v.platform === "leetcode" ? { leetcode: leetcodeOf(v) } : { programmers: programmersOf(v) };
 }
 
 /** 지우면 null (백엔드가 비운다). */
@@ -105,8 +65,7 @@ function createBodyOf(v: FormValues): CreateProblemBody {
     platform: v.platform,
     externalId: v.externalId.trim(),
     title: v.title.trim(),
-    spice: v.spice,
-    ...metaOf(v),
+    temperature: v.temperature,
     summary: textOrNull(v.summary),
     constraints: textOrNull(v.constraints),
     tags: v.tags,
@@ -115,22 +74,14 @@ function createBodyOf(v: FormValues): CreateProblemBody {
 
 const sameTags = (a: string[], b: string[]) => a.length === b.length && a.every((t, i) => t === b[i]);
 
-function metaChanged(v: FormValues, base: FormValues): boolean {
-  if (v.platform === "leetcode") {
-    return v.questionId !== base.questionId || v.difficulty !== base.difficulty || v.isPaidOnly !== base.isPaidOnly;
-  }
-  return v.level !== base.level || v.category.trim() !== base.category.trim();
-}
-
 /** 바뀐 필드만 담는다 (보낸 필드만 바뀐다. tags는 바뀐 경우에만 전체 배열). */
 function updateBodyOf(v: FormValues, base: FormValues): UpdateProblemBody {
   const body: UpdateProblemBody = {};
   if (v.title.trim() !== base.title) body.title = v.title.trim();
-  if (v.spice !== base.spice) body.spice = v.spice;
+  if (v.temperature !== base.temperature) body.temperature = v.temperature;
   if (!sameTags(v.tags, base.tags)) body.tags = v.tags;
   if (v.summary !== base.summary) body.summary = textOrNull(v.summary);
   if (v.constraints !== base.constraints) body.constraints = textOrNull(v.constraints);
-  if (metaChanged(v, base)) Object.assign(body, metaOf(v));
   return body;
 }
 
@@ -369,90 +320,41 @@ export default function CmsProblemForm({
             />
           </Field>
 
-          <Field label="맵기">
-            <select
-              className={inputCls}
-              value={values.spice}
-              onChange={(e) => set("spice", Number(e.target.value))}
-              disabled={saving}
-            >
-              {SPICE_LEVELS.map((s) => (
-                <option key={s.level} value={s.level}>
-                  {s.level} · {s.name} ({s.ramen})
-                </option>
-              ))}
-            </select>
-          </Field>
-        </div>
-      </Card>
-
-      <Card title={`${platformInfo.label} 정보`}>
-        {values.platform === "leetcode" ? (
-          <div className="grid gap-4 sm:grid-cols-3">
-            <Field label="문제 번호" hint="화면 번호 (283. Move Zeroes → 283)">
+          <Field
+            label="온도 (0~100°)"
+            hint="높을수록 어려워요. 플랫폼 난이도가 아니라 원문을 보고 우리가 정해요. 체감 투표를 보고 나중에 조정할 수 있어요."
+          >
+            <div className="flex items-center gap-3">
+              <Thermometer t={values.temperature} size={32} />
               <input
-                className={inputCls}
+                type="range"
+                className="flex-1 accent-indigo-600"
+                min={TEMP_MIN}
+                max={TEMP_MAX}
+                step={1}
+                value={values.temperature}
+                onChange={(e) => set("temperature", Number(e.target.value))}
+                disabled={saving}
+                aria-label="온도 슬라이더"
+              />
+              <input
                 type="number"
                 inputMode="numeric"
-                min={1}
+                className={`${inputCls} !w-20 tabular-nums`}
+                min={TEMP_MIN}
+                max={TEMP_MAX}
                 step={1}
-                value={values.questionId}
-                onChange={(e) => set("questionId", e.target.value)}
+                value={values.temperature}
+                onChange={(e) => set("temperature", Math.min(TEMP_MAX, Math.max(TEMP_MIN, Math.round(Number(e.target.value) || 0))))}
                 required
                 disabled={saving}
               />
-            </Field>
-            <Field label="난이도">
-              <select
-                className={inputCls}
-                value={values.difficulty}
-                onChange={(e) => set("difficulty", e.target.value as LeetcodeDifficulty)}
-                disabled={saving}
-              >
-                {DIFFICULTIES.map((d) => (
-                  <option key={d.value} value={d.value}>
-                    {d.label}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <label className="flex items-center gap-2 self-end pb-2 text-sm text-gray-700">
-              <input
-                type="checkbox"
-                checked={values.isPaidOnly}
-                onChange={(e) => set("isPaidOnly", e.target.checked)}
-                disabled={saving}
-              />
-              유료(Premium) 문제
-            </label>
-          </div>
-        ) : (
-          <div className="grid gap-4 sm:grid-cols-[12rem_1fr]">
-            <Field label="레벨">
-              <select
-                className={inputCls}
-                value={values.level}
-                onChange={(e) => set("level", e.target.value)}
-                disabled={saving}
-              >
-                {LEVELS.map((l) => (
-                  <option key={l} value={String(l)}>
-                    Lv.{l}
-                  </option>
-                ))}
-              </select>
-            </Field>
-            <Field label="분류 (선택)">
-              <input
-                className={inputCls}
-                value={values.category}
-                onChange={(e) => set("category", e.target.value)}
-                placeholder="예: 해시"
-                disabled={saving}
-              />
-            </Field>
-          </div>
-        )}
+              <span className="w-20 text-sm text-gray-600">
+                {formatTemp(values.temperature)} {bandInfo(values.temperature).name}
+              </span>
+            </div>
+          </Field>
+        </div>
       </Card>
 
       <Card title="태그">
@@ -494,7 +396,10 @@ export default function CmsProblemForm({
 
       <Card title="요약·제한">
         <div className="space-y-4">
-          <Field label="요약" hint="우리 말로 쓴 요약이에요. 원문을 복사해 넣지 마세요. 비우면 지워져요.">
+          <Field
+            label="요약"
+            hint="무엇이 주어지고 무엇을 구하는지 2~4문장으로 우리 말로 써요. 풀이 방법·힌트는 넣지 않고, 원문을 복사·번역하지 마세요. 비우면 지워져요."
+          >
             <textarea
               className={`${inputCls} min-h-32`}
               value={values.summary}
@@ -502,7 +407,7 @@ export default function CmsProblemForm({
               disabled={saving}
             />
           </Field>
-          <Field label="제한" hint="한 줄에 하나씩 (예: 1 ≤ n ≤ 10^4). 비우면 지워져요.">
+          <Field label="제한" hint="원문의 입력 제한을 한 줄에 하나씩, 숫자는 그대로 (예: 1 ≤ n ≤ 10^4). 비우면 지워져요.">
             <textarea
               className={`${inputCls} min-h-24 font-mono`}
               value={values.constraints}

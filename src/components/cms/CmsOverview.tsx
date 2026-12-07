@@ -6,7 +6,7 @@ import { Card, Stat } from "@/components/ui";
 import { cms } from "@/lib/api/client";
 import { cmsErrorMessage } from "@/lib/cms/errors";
 import { refreshCmsSession } from "@/lib/cms/session";
-import { cmsErrorOf, type CmsError, type CmsProblemListQuery, type CmsSpiceVerdict } from "@/lib/cms/types";
+import { cmsErrorOf, type CmsError, type CmsProblemListQuery, type CmsTemperatureVerdict } from "@/lib/cms/types";
 
 type Counts = {
   total: number;
@@ -14,8 +14,8 @@ type Counts = {
   programmers: number;
   incomplete: number;
   tags: number;
-  spiceRaise: number;
-  spiceLower: number;
+  temperatureRaise: number;
+  temperatureLower: number;
 };
 
 type State =
@@ -44,9 +44,9 @@ async function countTags(): Promise<number> {
   return data.data.length;
 }
 
-/** 맵기 감사에서 이 판정의 문제 수 (size=1의 pagination.total). */
-async function countSpiceVerdict(verdict: CmsSpiceVerdict): Promise<number> {
-  const { data, error, response } = await cms.GET("/cms/v1/problems/spice-audit", {
+/** 온도 감사에서 이 판정의 문제 수 (size=1의 pagination.total). */
+async function countTemperatureVerdict(verdict: CmsTemperatureVerdict): Promise<number> {
+  const { data, error, response } = await cms.GET("/cms/v1/problems/temperature-audit", {
     params: { query: { verdict, page: 1, size: 1 } },
   });
   if (!data) throw new CountError(cmsErrorOf(error, response));
@@ -54,22 +54,22 @@ async function countSpiceVerdict(verdict: CmsSpiceVerdict): Promise<number> {
 }
 
 async function loadCounts(): Promise<Counts> {
-  const [total, leetcode, programmers, incomplete, tags, spiceRaise, spiceLower] = await Promise.all([
+  const [total, leetcode, programmers, incomplete, tags, temperatureRaise, temperatureLower] = await Promise.all([
     countProblems({}),
     countProblems({ platform: "leetcode" }),
     countProblems({ platform: "programmers" }),
     countProblems({ incomplete: true }),
     countTags(),
-    countSpiceVerdict("raise"),
-    countSpiceVerdict("lower"),
+    countTemperatureVerdict("raise"),
+    countTemperatureVerdict("lower"),
   ]);
-  return { total, leetcode, programmers, incomplete, tags, spiceRaise, spiceLower };
+  return { total, leetcode, programmers, incomplete, tags, temperatureRaise, temperatureLower };
 }
 
 const MENU = [
   { href: "/cms/problems", title: "문제 관리", desc: "문제를 등록·수정·삭제하고 요약·제한을 채웁니다." },
   { href: "/cms/tags", title: "태그 관리", desc: "태그를 추가·수정·삭제합니다." },
-  { href: "/cms/difficulty", title: "난이도(맵기) 관리", desc: "푼 사람들의 체감 투표로 문제별 맵기가 적절한지 확인합니다." },
+  { href: "/cms/difficulty", title: "난이도(온도) 관리", desc: "푼 사람들의 체감 투표로 문제별 온도가 적절한지 확인합니다." },
 ] as const;
 
 export default function CmsOverview() {
@@ -137,9 +137,9 @@ export default function CmsOverview() {
           className="block rounded-xl transition hover:ring-2 hover:ring-slate-300 focus-visible:ring-2 focus-visible:ring-slate-400 focus-visible:outline-none"
         >
           <Stat
-            label="맵기 조정 검토"
-            value={c ? v(c.spiceRaise + c.spiceLower) : "–"}
-            sub={c ? `상향 ${v(c.spiceRaise)} · 하향 ${v(c.spiceLower)}` : undefined}
+            label="온도 조정 검토"
+            value={c ? v(c.temperatureRaise + c.temperatureLower) : "–"}
+            sub={c ? `상향 ${v(c.temperatureRaise)} · 하향 ${v(c.temperatureLower)}` : undefined}
           />
         </Link>
       </div>

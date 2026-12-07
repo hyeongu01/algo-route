@@ -22,7 +22,7 @@ async function ProblemDetailContent({
   if (!detail) notFound();
   const { problem, summary, constraints } = detail;
   const [related, tags] = await Promise.all([
-    getWarmups(detail.apiId, problem.tags, problem.spice),
+    getWarmups(detail.apiId, problem.tags, problem.temperature),
     getTags(),
   ]);
 

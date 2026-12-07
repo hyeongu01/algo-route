@@ -1,10 +1,10 @@
 import Link from "next/link";
-import { Card, SpiceBadge, PlatformBadge, Stat } from "@/components/ui";
+import { Card, TempBadge, PlatformBadge, Stat } from "@/components/ui";
 import { DifficultyPie, MonthlyBar, TopicRadar } from "@/components/Charts";
-import { SPICE_LEVELS } from "@/lib/spice";
+import { TEMP_BANDS, tempColor } from "@/lib/temperature";
 import MyPlatforms from "@/components/MyPlatforms";
-import SpiceMeter from "@/components/SpiceMeter";
-import { heatmap, monthly, mySpice, recent, summary, topicStats } from "@/lib/analysis";
+import TemperatureMeter from "@/components/TemperatureMeter";
+import { heatmap, monthly, myTemperature, recent, summary, topicStats } from "@/lib/analysis";
 
 const shade = (c: number) =>
   c < 0 ? "bg-transparent" : c === 0 ? "bg-gray-100" : c === 1 ? "bg-indigo-300" : c === 2 ? "bg-indigo-500" : "bg-indigo-700";
@@ -15,8 +15,8 @@ export default function Me() {
   const radar = topics.filter((t) => t.solved > 0).map((t) => ({ tag: t.tag, solved: t.solved }));
   const untouched = topics.filter((t) => t.solved === 0).map((t) => t.tag);
   const stale = topics.filter((t) => t.idle !== null && t.idle > 45).sort((a, b) => b.idle! - a.idle!).slice(0, 5);
-  const my = mySpice();
-  const pie = SPICE_LEVELS.map((l) => ({ name: `${l.level} ${l.name}`, value: s.bySpice[l.level], fill: l.fill })).filter((d) => d.value > 0);
+  const my = myTemperature();
+  const pie = TEMP_BANDS.map((b) => ({ name: `${b.min}~${b.max}° ${b.name}`, value: s.byBand[b.band], fill: tempColor((b.min + b.max) / 2) })).filter((d) => d.value > 0);
 
   return (
     <div className="space-y-6">
@@ -47,7 +47,7 @@ export default function Me() {
 
       <div className="grid grid-cols-2 gap-4 md:grid-cols-4">
         <Stat label="푼 문제" value={s.solved} sub={`LeetCode ${s.byPlatform.leetcode} · 프로그래머스 ${s.byPlatform.programmers}`} />
-        <Stat label="점수" value={s.score} sub="맵기 1~5단계 = 1·2·3·5·6점" />
+        <Stat label="점수" value={s.score} sub="온도 0~19° · 20~39° · 40~59° · 60~79° · 80°+ = 1·2·3·5·6점" />
         <Stat label="현재 연속" value={`${s.streak}일`} sub="오늘 포함" />
         <Stat label="활동 일수" value={s.activeDays} />
       </div>
@@ -68,8 +68,8 @@ export default function Me() {
         <Card title="월별 풀이" className="md:col-span-2">
           <MonthlyBar data={monthly()} />
         </Card>
-        <Card title="맵기 분포">
-          {my && <SpiceMeter {...my} />}
+        <Card title="온도 분포">
+          {my && <TemperatureMeter {...my} />}
           <DifficultyPie data={pie} />
         </Card>
       </div>
@@ -105,7 +105,7 @@ export default function Me() {
             <li key={p.id} className="flex items-center gap-3 py-2 text-sm">
               <PlatformBadge p={p.platform} />
               <span className="flex-1">{p.title}</span>
-              <SpiceBadge s={p.spice} />
+              <TempBadge t={p.temperature} />
               <span className="w-24 text-right text-gray-400">{p.firstDate}</span>
             </li>
           ))}

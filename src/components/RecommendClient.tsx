@@ -3,21 +3,23 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PlatformBadge, Tag } from "@/components/ui";
-import { FADE_SOLVES } from "@/lib/initial-spice";
+import { FADE_SOLVES } from "@/lib/initial-temperature";
 import { useOnboarding, usePrior } from "@/lib/onboarding";
 import { usePlatforms } from "@/lib/prefs";
 import { useRecords } from "@/lib/records";
 import { effective, MODES, recommendBy, type RecMode } from "@/lib/recommend";
 import { problemHref } from "@/lib/slug";
 import { EXPECTED_MIN } from "@/lib/solution";
-import { spiceInfo } from "@/lib/spice";
+import { bandInfo, bandOf, formatTemp } from "@/lib/temperature";
+import Thermometer from "./Thermometer";
 import type { Problem } from "@/lib/types";
 
 export interface HeroStats {
   streak: number;
   weekly: number;
   avg: number | null;
-  ramen: string | null;
+  /** 평균 온도의 구간 이름 */
+  band: string | null;
 }
 
 const BAR: Record<RecMode, string> = {
@@ -28,18 +30,6 @@ const BAR: Record<RecMode, string> = {
   adapt: "bg-orange-400",
   spaced: "bg-teal-400",
 };
-
-function Chilis({ level }: { level: number }) {
-  return (
-    <span aria-label={`맵기 ${level}단계`} className="text-sm tracking-tighter">
-      {[1, 2, 3, 4, 5].map((i) => (
-        <span key={i} className={i <= level ? "" : "opacity-20 grayscale"}>
-          🌶
-        </span>
-      ))}
-    </span>
-  );
-}
 
 const Pill = ({ children }: { children: React.ReactNode }) => (
   <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-700 shadow-sm">{children}</span>
@@ -82,7 +72,7 @@ export default function RecommendClient({ catalog, stats }: { catalog: Problem[]
             <Pill>📅 이번 주 {stats.weekly}문제</Pill>
             {stats.avg !== null && (
               <Pill>
-                🌶 평균 {stats.avg.toFixed(1)} · {stats.ramen}
+                🌡️ 평균 {formatTemp(stats.avg)} · {stats.band}
               </Pill>
             )}
             <button onClick={surprise} className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700">
@@ -95,14 +85,14 @@ export default function RecommendClient({ catalog, stats }: { catalog: Problem[]
       {onboarding ? (
         weight > 0 && (
           <p className="rounded-lg border border-orange-100 bg-orange-50 px-4 py-2 text-sm text-orange-800">
-            🌶 시작 맵기 <b>{onboarding.spice.toFixed(1)}</b>를 추천에 반영 중이에요 · 영향력 {Math.round(weight * 100)}% (직접 {FADE_SOLVES}문제를 풀면 사라져요)
+            🌡️ 시작 온도 <b>{formatTemp(onboarding.temperature)}</b>를 추천에 반영 중이에요 · 영향력 {Math.round(weight * 100)}% (직접 {FADE_SOLVES}문제를 풀면 사라져요)
           </p>
         )
       ) : (
         <p className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-800">
-          내 맵기를 아직 정하지 않았어요.
+          내 온도를 아직 정하지 않았어요.
           <Link href="/onboarding" className="font-semibold underline">
-            문제 몇 개로 시작 맵기 정하기 →
+            문제 몇 개로 시작 온도 정하기 →
           </Link>
         </p>
       )}
@@ -170,10 +160,11 @@ export default function RecommendClient({ catalog, stats }: { catalog: Problem[]
                     <h3 className="text-lg font-semibold leading-snug">{p.title}</h3>
 
                     <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-                      <Chilis level={p.spice} />
-                      <span>{spiceInfo(p.spice).name}</span>
+                      <Thermometer t={p.temperature} size={16} />
+                      <span className="tabular-nums">{formatTemp(p.temperature)}</span>
+                      <span>{bandInfo(p.temperature).name}</span>
                       <span className="text-gray-300">·</span>
-                      <span>⏱ 권장 {EXPECTED_MIN[p.spice]}분</span>
+                      <span>⏱ 권장 {EXPECTED_MIN[bandOf(p.temperature)]}분</span>
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-1">

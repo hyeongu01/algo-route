@@ -184,3 +184,59 @@ html[data-theme="dark"] :is(.text-teal-700, .text-teal-800, .text-teal-900) { co
 .md th { background: var(--color-gray-100); font-weight: 600; }
 .md img { max-width: 100%; }
 .md del { color: var(--color-gray-500); }
+
+/* ---------- 온도계 연기 (80° 이상) ----------
+   Thermometer 가 관 위에 <i> 세 개를 둔다. 크기는 font-size(=온도계 높이) 기준 em. */
+.thermo-smoke {
+  position: absolute;
+  left: 50%;
+  bottom: 85%;
+  width: 0.6em;
+  height: 0.7em;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+.thermo-smoke i {
+  position: absolute;
+  bottom: 0;
+  left: 35%;
+  width: 0.22em;
+  height: 0.22em;
+  border-radius: 9999px;
+  background: var(--color-gray-400);
+  opacity: 0;
+  animation: thermo-smoke 1.8s ease-out infinite;
+}
+.thermo-smoke i:nth-child(2) {
+  left: 10%;
+  animation-delay: 0.6s;
+}
+.thermo-smoke i:nth-child(3) {
+  left: 55%;
+  animation-delay: 1.2s;
+}
+@keyframes thermo-smoke {
+  0% {
+    opacity: 0;
+    transform: translateY(0) scale(0.6);
+  }
+  25% {
+    opacity: 0.55;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-0.6em) translateX(0.12em) scale(1.6);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .thermo-smoke i {
+    animation: none;
+    opacity: 0.35;
+  }
+  .thermo-smoke i:nth-child(2) {
+    transform: translateY(-0.25em) scale(1.2);
+  }
+  .thermo-smoke i:nth-child(3) {
+    transform: translateY(-0.45em) scale(1.4);
+  }
+}

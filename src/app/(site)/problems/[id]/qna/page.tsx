@@ -2,7 +2,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import QnaPage from "@/components/QnaPage";
-import { PlatformBadge, SpiceBadge } from "@/components/ui";
+import { PlatformBadge, TempBadge } from "@/components/ui";
 import { splitProblemId } from "@/lib/api/problems";
 import { getProblemDetail } from "@/lib/api/problems.server";
 import { idFromSlug, problemHref } from "@/lib/slug";
@@ -23,7 +23,7 @@ async function QnaContent({ params }: Pick<PageProps<"/problems/[id]/qna">, "par
       </Link>
       <div className="flex flex-wrap items-center gap-2">
         <PlatformBadge p={problem.platform} />
-        <SpiceBadge s={problem.spice} />
+        <TempBadge t={problem.temperature} />
       </div>
       <h1 className="text-2xl font-bold">질문 &amp; 답변</h1>
       <p className="text-sm text-gray-500">{problem.title}</p>

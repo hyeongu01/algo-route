@@ -180,7 +180,7 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/api/v1/problems/{platform}/{externalId}/spice-vote": {
+    "/api/v1/problems/{platform}/{externalId}/temperature-vote": {
         parameters: {
             query?: never;
             header?: never;
@@ -189,11 +189,11 @@ export interface paths {
         };
         get?: never;
         /**
-         * 체감 맵기 투표
+         * 체감 온도 투표
          * @description 풀이 기록(통과·실패 모두)이 있는 문제에만 투표할 수 있다. 다시 보내면 덮어쓴다.
          *     투표하면 목록·상세의 my.myVote 에 바로 반영된다.
          */
-        put: operations["MyProblemController_voteSpice"];
+        put: operations["MyProblemController_voteTemperature"];
         post?: never;
         delete?: never;
         options?: never;
@@ -390,28 +390,11 @@ export interface components {
              */
             name: string;
         };
-        LeetcodeMetaResponse: {
-            /**
-             * @description 화면 번호 (283. Move Zeroes)
-             * @example 283
-             */
-            questionId: number;
-            /** @enum {string} */
-            difficulty: "easy" | "medium" | "hard";
-            /** @description 유료(Premium) 문제 */
-            isPaidOnly: boolean;
-        };
-        ProgrammersMetaResponse: {
-            /** @description Lv.0 ~ Lv.5 */
-            level: number;
-            /** @example 해시 */
-            category?: string;
-        };
         /**
-         * @description 내 체감 맵기 투표. 투표하지 않았으면 null
+         * @description 내 체감 온도 투표. 투표하지 않았으면 null
          * @enum {string}
          */
-        SpiceVoteValue: "easier" | "fit" | "harder";
+        TemperatureVoteValue: "easier" | "fit" | "harder";
         MyProblemStatusResponse: {
             /**
              * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
@@ -422,8 +405,8 @@ export interface components {
             attemptCount: number;
             /** @description 마지막 풀이 시각. 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
-            /** @description 내 체감 맵기 투표. 투표하지 않았으면 null */
-            myVote: components["schemas"]["SpiceVoteValue"] | null;
+            /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
+            myVote: components["schemas"]["TemperatureVoteValue"] | null;
         };
         ProblemListItemResponse: {
             /** @description 문제 id (ULID) */
@@ -438,13 +421,9 @@ export interface components {
             title: string;
             /** @description 원문 링크 */
             url: string;
-            /** @description 맵기 1~5 */
-            spice: number;
+            /** @description 온도 0~100 (높을수록 어렵다) */
+            temperature: number;
             tags: components["schemas"]["TagResponse"][];
-            /** @description platform 이 leetcode 일 때만 값이 있다 */
-            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
-            /** @description platform 이 programmers 일 때만 값이 있다 */
-            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
             /** @description 내 풀이 상태. 로그인하지 않았으면 null */
             my: components["schemas"]["MyProblemStatusResponse"] | null;
         };
@@ -478,8 +457,8 @@ export interface components {
             attemptCount: number;
             /** @description 마지막 풀이 시각. 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
-            /** @description 내 체감 맵기 투표. 투표하지 않았으면 null */
-            myVote: components["schemas"]["SpiceVoteValue"] | null;
+            /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
+            myVote: components["schemas"]["TemperatureVoteValue"] | null;
             /** @description 풀이 기록, 최신순 */
             attempts: components["schemas"]["AttemptResponse"][];
         };
@@ -496,13 +475,9 @@ export interface components {
             title: string;
             /** @description 원문 링크 */
             url: string;
-            /** @description 맵기 1~5 */
-            spice: number;
+            /** @description 온도 0~100 (높을수록 어렵다) */
+            temperature: number;
             tags: components["schemas"]["TagResponse"][];
-            /** @description platform 이 leetcode 일 때만 값이 있다 */
-            leetcode: components["schemas"]["LeetcodeMetaResponse"] | null;
-            /** @description platform 이 programmers 일 때만 값이 있다 */
-            programmers: components["schemas"]["ProgrammersMetaResponse"] | null;
             /** @description 내 풀이 상태와 기록. 로그인하지 않았으면 null */
             my: components["schemas"]["MyProblemRecordResponse"] | null;
             /** @description 문제 요약 (원문 아님) */
@@ -529,12 +504,12 @@ export interface components {
             /** @description 실패했을 때 막힌 지점 (예: "시간 초과"). 빈 문자열이면 null */
             blocker?: string | null;
         };
-        SpiceVoteResponse: {
-            vote: components["schemas"]["SpiceVoteValue"];
+        TemperatureVoteResponse: {
+            vote: components["schemas"]["TemperatureVoteValue"];
         };
-        SpiceVoteBody: {
-            /** @description easier: 덜 매웠다, fit: 적당했다, harder: 더 매웠다 */
-            vote: components["schemas"]["SpiceVoteValue"];
+        TemperatureVoteBody: {
+            /** @description easier: 덜 뜨거웠다, fit: 적당했다, harder: 더 뜨거웠다 */
+            vote: components["schemas"]["TemperatureVoteValue"];
         };
         TagWithCountResponse: {
             /**
@@ -805,15 +780,15 @@ export interface operations {
                 platform?: components["schemas"]["Platform"];
                 /** @description 제목 검색 (부분 일치, 대소문자 무시) */
                 q?: string;
-                /** @description 맵기 이상 (포함) */
-                spiceMin?: number;
-                /** @description 맵기 이하 (포함). spiceMin 보다 작으면 결과가 비어 있다 */
-                spiceMax?: number;
+                /** @description 온도 이상 (포함) */
+                temperatureMin?: number;
+                /** @description 온도 이하 (포함). temperatureMin 보다 작으면 결과가 비어 있다 */
+                temperatureMax?: number;
                 /** @description 뺄 문제 id (ULID). 상세 화면에서 지금 문제를 빼고 추천할 때 */
                 exclude?: string;
                 /** @description 내 풀이 상태. solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
                 status?: "solved" | "failed" | "unsolved";
-                sort?: "spice-asc" | "spice-desc" | "title";
+                sort?: "temperature-asc" | "temperature-desc" | "title";
             };
             header?: never;
             path?: never;
@@ -923,7 +898,7 @@ export interface operations {
             };
         };
     };
-    MyProblemController_voteSpice: {
+    MyProblemController_voteTemperature: {
         parameters: {
             query?: never;
             header?: never;
@@ -936,7 +911,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["SpiceVoteBody"];
+                "application/json": components["schemas"]["TemperatureVoteBody"];
             };
         };
         responses: {
@@ -946,7 +921,7 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["SuccessResponse"] & {
-                        data: components["schemas"]["SpiceVoteResponse"];
+                        data: components["schemas"]["TemperatureVoteResponse"];
                     };
                 };
             };

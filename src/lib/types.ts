@@ -1,6 +1,6 @@
 export type Platform = "leetcode" | "programmers";
-/** 서비스 독자 난이도: 라면 맵기 1(순한맛) ~ 5(가장 매움). 관리자가 추후 조정. */
-export type Spice = 1 | 2 | 3 | 4 | 5;
+import type { Temperature } from "./temperature";
+
 export type Status = "solved" | "failed" | "unsolved";
 
 export interface Problem {
@@ -9,7 +9,8 @@ export interface Problem {
   title: string;
   url: string | null;
   tags: string[];
-  spice: Spice;
+  /** 온도 0~100° (lib/temperature.ts) */
+  temperature: Temperature;
   status: Status;
   attempts: number;
   firstDate: string;
@@ -22,7 +23,7 @@ export interface Candidate {
   title: string;
   url: string;
   tags: string[];
-  spice: Spice;
+  temperature: Temperature;
 }
 
 /** 추천 1건: 대상 문제와 그 이유 */
@@ -41,11 +42,11 @@ export interface RankUser {
   me?: boolean;
 }
 
-/** 푼 사람들의 체감 난이도 투표 (현재 맵기 등급 대비). */
-export interface SpiceFeedback {
-  easier: number; // 덜 매워요
+/** 푼 사람들의 체감 온도 투표 (지금 온도 대비). */
+export interface TemperatureFeedback {
+  easier: number; // 덜 뜨거웠어요
   fit: number; // 딱 맞아요
-  harder: number; // 더 매워요
+  harder: number; // 더 뜨거웠어요
 }
 
 /** 문제별 질문/답변 게시판 */

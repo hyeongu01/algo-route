@@ -4,7 +4,7 @@
 - integration-branch: feat/board
 - base-branch: feat/user-api-types (모든 백엔드 기능 반영 후 `api.schema.d.ts` 를 한 번 재생성해 커밋한 브랜치)
 - schemas: api.schema.d.ts @ feat/user-api-types (백엔드 `feat/board` 반영본), cms.schema.d.ts — 이번 범위 아님
-- status: draft
+- status: done
 
 ## 목표
 
@@ -65,9 +65,9 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 게시판 API 타입·조회·쓰기 함수 | 1 | - | - | feat/board-t0-foundation | todo |
-| T1 | Q&A 페이지·Q&A 링크 API 연동 | 2 | T0 | - | feat/board-t1-qna | todo |
-| T2 | 홈 최근 질문 API 연동, 게시판 목업 삭제 | 3 | T1 | - | feat/board-t2-home | todo |
+| T0 | 기반: 게시판 API 타입·조회·쓰기 함수 | 1 | - | - | feat/board-t0-foundation | done |
+| T1 | Q&A 페이지·Q&A 링크 API 연동 | 2 | T0 | - | feat/board-t1-qna | done |
+| T2 | 홈 최근 질문 API 연동, 게시판 목업 삭제 | 3 | T1 | - | feat/board-t2-home | done |
 
 T2 가 T1 뒤인 이유: `src/data/board.ts` 를 `src/lib/board.ts`(T1 에서 삭제)가 import 하므로, T1 이 끝나야 T2 에서 목업을 지워도 빌드가 깨지지 않는다.
 

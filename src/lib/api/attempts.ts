@@ -4,7 +4,8 @@
 // API 응답 ↔ SolveRecord 변환과 요청 body 변환은 이 파일 한 곳에서만 한다.
 import { useCallback, useEffect, useMemo, useSyncExternalStore } from "react";
 import { api } from "./client";
-import { splitProblemId } from "./problems";
+import { splitProblemId, type TemperatureVoteValue } from "./problems";
+import { invalidateMyRecords } from "./my-records";
 import { toDate } from "./types";
 import type { components } from "./api.schema";
 import { refreshSession, useSession } from "@/lib/auth/client";
@@ -71,9 +72,10 @@ interface Entry {
   /** null = 아직 받아오지 못함 */
   attempts: AttemptResponse[] | null;
   error: boolean;
+  myVote: TemperatureVoteValue | null;
 }
 
-const LOADING_ENTRY: Entry = { attempts: null, error: false };
+const LOADING_ENTRY: Entry = { attempts: null, error: false, myVote: null };
 const entries = new Map<string, Entry>();
 const inflight = new Map<string, Promise<void>>();
 const listeners = new Set<() => void>();
@@ -97,7 +99,7 @@ function load(key: string, problemId: string): Promise<void> {
   const ids = splitProblemId(problemId);
   const p = (async () => {
     if (!ids) {
-      setEntry(key, { attempts: [], error: false });
+      setEntry(key, { attempts: [], error: false, myVote: null });
       return;
     }
     try {
@@ -105,15 +107,15 @@ function load(key: string, problemId: string): Promise<void> {
         params: { path: ids },
       });
       if (data) {
-        setEntry(key, { attempts: data.data.my?.attempts ?? [], error: false });
+        setEntry(key, { attempts: data.data.my?.attempts ?? [], error: false, myVote: data.data.my?.myVote ?? null });
         return;
       }
       console.error("[attempts] GET problem detail failed", response.status, error);
-      setEntry(key, { attempts: entries.get(key)?.attempts ?? null, error: true });
+      setEntry(key, { attempts: entries.get(key)?.attempts ?? null, error: true, myVote: entries.get(key)?.myVote ?? null });
       if (response.status === 401) void refreshSession();
     } catch (e) {
       console.error("[attempts] GET problem detail failed", e);
-      setEntry(key, { attempts: entries.get(key)?.attempts ?? null, error: true });
+      setEntry(key, { attempts: entries.get(key)?.attempts ?? null, error: true, myVote: entries.get(key)?.myVote ?? null });
     }
   })().finally(() => {
     inflight.delete(key);
@@ -147,6 +149,32 @@ async function post(problemId: string, r: SolveRecord): Promise<void> {
   throw new Error("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
 }
 
+/** 체감 온도 투표 (덮어쓰기). 실패하면 사용자에게 보여줄 메시지를 담은 Error를 throw한다. */
+export async function putTemperatureVote(problemId: string, vote: TemperatureVoteValue): Promise<TemperatureVoteValue> {
+  const ids = splitProblemId(problemId);
+  if (!ids) throw new Error("알 수 없는 문제예요");
+  let res;
+  try {
+    res = await api.PUT("/api/v1/problems/{platform}/{externalId}/temperature-vote", {
+      params: { path: ids },
+      body: { vote },
+    });
+  } catch (e) {
+    console.error("[attempts] PUT temperature-vote failed", e);
+    throw new Error("저장하지 못했어요. 네트워크 상태를 확인해주세요.");
+  }
+  const { data, error, response } = res;
+  if (data) return data.data.vote;
+  if (response.status === 401) {
+    await refreshSession();
+    throw new Error(RELOGIN);
+  }
+  if (response.status === 403) throw new Error("풀이 기록을 남긴 뒤에 투표할 수 있어요");
+  if (response.status === 404) throw new Error("문제를 찾을 수 없어요");
+  console.error("[attempts] PUT temperature-vote failed", response.status, error);
+  throw new Error("저장하지 못했어요. 잠시 후 다시 시도해주세요.");
+}
+
 const EMPTY: SolveRecord[] = [];
 
 export interface ProblemAttempts {
@@ -160,8 +188,12 @@ export interface ProblemAttempts {
    * 서버에는 수정 API가 없으므로 false면 한 시도는 한 번만 save해야 한다.
    */
   editable: boolean;
+  /** 내 체감 온도 투표 (비로그인·미투표면 null) */
+  myVote: TemperatureVoteValue | null;
   /** 실패하면 사용자에게 보여줄 메시지를 담은 Error를 throw한다. */
   save(r: SolveRecord): Promise<void>;
+  /** 체감 온도 투표. 비로그인이면 Error를 throw한다. */
+  vote(v: TemperatureVoteValue): Promise<void>;
 }
 
 /** 한 문제의 내 시도 목록과 저장. 로그인: 서버, 비로그인: 이 브라우저(localStorage). */
@@ -195,22 +227,33 @@ export function useProblemAttempts(problem: Problem): ProblemAttempts {
         return;
       }
       await post(problem.id, r);
-      // TODO: 내 기록 API가 생기면 로컬 쓰기 제거 (마이페이지·추천이 아직 로컬 기록을 읽는다)
-      saveRecord(r);
       // 저장 전에 시작된 조회는 새 기록을 모르므로 끝나길 기다린 뒤 다시 읽는다.
       await inflight.get(key);
       await load(key, problem.id);
+      invalidateMyRecords();
     },
     [status, key, problem.id],
   );
 
-  if (status === "loading") return { attempts: EMPTY, loading: true, error: false, editable: false, save };
-  if (!key) return { attempts: local, loading: false, error: false, editable: true, save };
+  const vote = useCallback(
+    async (v: TemperatureVoteValue) => {
+      if (!key) throw new Error("로그인하면 체감 온도를 남길 수 있어요");
+      const saved = await putTemperatureVote(problem.id, v);
+      const cur = entries.get(key) ?? LOADING_ENTRY;
+      setEntry(key, { ...cur, myVote: saved });
+    },
+    [key, problem.id],
+  );
+
+  if (status === "loading") return { attempts: EMPTY, loading: true, error: false, editable: false, myVote: null, save, vote };
+  if (!key) return { attempts: local, loading: false, error: false, editable: true, myVote: null, save, vote };
   return {
     attempts: remote,
     loading: entry.attempts === null && !entry.error,
     error: entry.error,
     editable: false,
+    myVote: entry.myVote,
     save,
+    vote,
   };
 }

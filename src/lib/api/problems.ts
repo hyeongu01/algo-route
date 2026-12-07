@@ -13,6 +13,7 @@ export type ProblemDetail = Schemas["ProblemDetailResponse"];
 export type ProblemListQuery = NonNullable<operations["ProblemsController_list"]["parameters"]["query"]>;
 export type ApiPlatform = Schemas["Platform"];
 export type PaginationResponse = Schemas["PaginationResponse"];
+export type TemperatureVoteValue = Schemas["TemperatureVoteValue"];
 
 const PLATFORMS: readonly ApiPlatform[] = ["leetcode", "programmers"];
 
@@ -71,8 +72,13 @@ export function apiErrorMessage(error: unknown, response: Response | undefined, 
  */
 export async function fetchProblemPage(
   query: ProblemListQuery,
-): Promise<{ items: Problem[]; pagination: PaginationResponse }> {
+): Promise<{ items: Problem[]; pagination: PaginationResponse; myVotes: Record<string, TemperatureVoteValue> }> {
   const { data, error, response } = await api.GET("/api/v1/problems", { params: { query } });
   if (!data) throw new Error(apiErrorMessage(error, response, "GET /api/v1/problems"));
-  return { items: data.data.map(toProblem), pagination: data.pagination };
+  const items = data.data.map(toProblem);
+  const myVotes: Record<string, TemperatureVoteValue> = {};
+  data.data.forEach((d, i) => {
+    if (d.my?.myVote) myVotes[items[i].id] = d.my.myVote;
+  });
+  return { items, pagination: data.pagination, myVotes };
 }

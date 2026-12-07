@@ -4,7 +4,7 @@
 - integration-branch: feat/onboarding
 - base-branch: feat/user-api-types (사용자 기능 백엔드가 모두 반영된 `api.schema.d.ts` 를 오케스트레이터가 한 번 재생성해 커밋한 브랜치)
 - schemas: api.schema.d.ts @ feat/user-api-types (백엔드 `feat/onboarding` 반영본), cms.schema.d.ts — 이번 범위 아님
-- status: draft
+- status: done
 
 ## 목표
 
@@ -60,8 +60,8 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 설정 API 함수·로그인 동기화 | 1 | - | - | feat/onboarding-t0-settings-sync | todo |
-| T1 | 온보딩 화면: 서버 probes·결과 저장 | 2 | T0 | - | feat/onboarding-t1-onboarding-page | todo |
+| T0 | 기반: 설정 API 함수·로그인 동기화 | 1 | - | - | feat/onboarding-t0-settings-sync | done |
+| T1 | 온보딩 화면: 서버 probes·결과 저장 | 2 | T0 | - | feat/onboarding-t1-onboarding-page | done |
 
 ### T0 — 기반: 설정 API 함수·로그인 동기화
 - owns:

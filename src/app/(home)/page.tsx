@@ -1,11 +1,10 @@
+import { Suspense } from "react";
 import Link from "next/link";
 import HomeCta from "@/components/HomeCta";
 import HomeHeader from "@/components/HomeHeader";
-import { seedAnswers, seedQuestions } from "@/data/board";
-import { getProblem } from "@/lib/analysis";
+import RecentQuestions from "@/components/RecentQuestions";
 import { FADE_SOLVES } from "@/lib/initial-temperature";
 import { MODES } from "@/lib/recommend";
-import { problemHref } from "@/lib/slug";
 import { TEMP_BANDS } from "@/lib/temperature";
 import Thermometer from "@/components/Thermometer";
 
@@ -18,20 +17,7 @@ const STEPS = [
 
 export const metadata = { title: "algo-route · 온도로 고르는 알고리즘 문제" };
 
-/** 홈 미리보기용 최근 질문. 스포일러 방지를 위해 제목과 답변 수만 쓴다(본문/답변은 문제 풀이 후 Q&A에서). */
-function recentQuestions(n = 4) {
-  return [...seedQuestions]
-    .sort((a, b) => b.at.localeCompare(a.at))
-    .flatMap((q) => {
-      const problem = getProblem(q.problemId);
-      if (!problem) return [];
-      return [{ q, problem, answers: seedAnswers.filter((a) => a.questionId === q.id).length }];
-    })
-    .slice(0, n);
-}
-
 export default function Home() {
-  const questions = recentQuestions();
   return (
     <>
       <HomeHeader />
@@ -114,22 +100,9 @@ export default function Home() {
             <p className="mt-2 text-sm text-gray-500">
               막힌 문제는 문제별 Q&amp;A에서 물어보고 답해요. 풀기 전에 정답이 보이지 않도록, 문제를 풀기 시작하면 해당 문제의 Q&amp;A가 열려요.
             </p>
-            <ul className="mt-6 divide-y divide-gray-100 overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm">
-              {questions.map(({ q, problem, answers }) => (
-                <li key={q.id}>
-                  <Link href={`${problemHref(problem.id)}/qna`} className="flex items-center gap-3 px-5 py-4 hover:bg-gray-50">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate font-medium">{q.title}</div>
-                      <div className="mt-0.5 truncate text-xs text-gray-500">
-                        {problem.title} · {q.author} · {q.at.slice(0, 10)}
-                      </div>
-                    </div>
-                    {q.accepted && <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-xs font-medium text-emerald-700">채택됨</span>}
-                    <span className={`rounded-full px-2 py-0.5 text-xs ${answers ? "bg-indigo-50 text-indigo-600" : "bg-gray-100 text-gray-400"}`}>답변 {answers}</span>
-                  </Link>
-                </li>
-              ))}
-            </ul>
+            <Suspense fallback={<p className="mt-6 py-6 text-center text-sm text-gray-400">불러오는 중…</p>}>
+              <RecentQuestions />
+            </Suspense>
           </div>
         </section>
 

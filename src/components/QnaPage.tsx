@@ -3,13 +3,14 @@
 import Link from "next/link";
 import ProblemBoard from "@/components/ProblemBoard";
 import { Card } from "@/components/ui";
-import { useCanUseBoard } from "@/lib/board";
+import { useProblemAttempts } from "@/lib/api/attempts";
 import { problemHref } from "@/lib/slug";
 import type { Problem } from "@/lib/types";
 
 export default function QnaPage({ problem }: { problem: Problem }) {
-  const allowed = useCanUseBoard(problem);
-  if (!allowed) {
+  const { attempts, loading } = useProblemAttempts(problem);
+  if (loading) return <div className="py-12 text-center text-sm text-gray-400">불러오는 중…</div>;
+  if (attempts.length === 0) {
     return (
       <Card>
         <div className="py-8 text-center">
@@ -22,5 +23,5 @@ export default function QnaPage({ problem }: { problem: Problem }) {
       </Card>
     );
   }
-  return <ProblemBoard problemId={problem.id} />;
+  return <ProblemBoard problem={problem} />;
 }

@@ -1,14 +1,16 @@
 "use client";
 
 import Link from "next/link";
-import { useCanUseBoard, useThreads } from "@/lib/board";
+import { useProblemAttempts } from "@/lib/api/attempts";
+import { useQuestionCount } from "@/lib/api/board";
 import { problemHref } from "@/lib/slug";
 import type { Problem } from "@/lib/types";
 
 /** 왼쪽 사이드바 항목: 누르면 질문 & 답변 페이지로 이동. 풀이 내역이 없으면 잠김. */
 export default function QnaLink({ problem }: { problem: Problem }) {
-  const allowed = useCanUseBoard(problem);
-  const count = useThreads(problem.id).length;
+  const { attempts } = useProblemAttempts(problem);
+  const allowed = attempts.length > 0;
+  const count = useQuestionCount(problem.id);
   const box = "rounded-xl border border-gray-200 bg-white p-4 shadow-sm";
 
   if (!allowed) {
@@ -22,8 +24,8 @@ export default function QnaLink({ problem }: { problem: Problem }) {
   return (
     <Link href={`${problemHref(problem.id)}/qna`} className={`${box} flex items-center gap-2 hover:border-indigo-300`}>
       <span className="text-sm font-semibold text-gray-500">💬 질문 &amp; 답변</span>
-      <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${count ? "bg-indigo-50 text-indigo-600" : "bg-gray-100 text-gray-400"}`}>{count}</span>
-      <span className="text-gray-400">→</span>
+      {count !== null && <span className={`ml-auto rounded-full px-2 py-0.5 text-xs ${count ? "bg-indigo-50 text-indigo-600" : "bg-gray-100 text-gray-400"}`}>{count}</span>}
+      <span className={`text-gray-400 ${count === null ? "ml-auto" : ""}`}>→</span>
     </Link>
   );
 }

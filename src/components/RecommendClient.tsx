@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { PlatformBadge, Tag } from "@/components/ui";
 import { kstToday, mergeCatalog, useCatalog, useMyRecords, useMyStats } from "@/lib/api/my-records";
 import { useTagNames } from "@/lib/api/tags.client";
@@ -29,6 +29,8 @@ const Pill = ({ children }: { children: React.ReactNode }) => (
   <span className="rounded-full bg-white px-3 py-1 text-xs font-medium text-gray-700 shadow-sm">{children}</span>
 );
 
+const noopSubscribe = () => () => {};
+
 export default function RecommendClient() {
   const session = useSession();
   const loggedIn = session.status === "authenticated";
@@ -40,6 +42,8 @@ export default function RecommendClient() {
   const onboarding = useOnboarding();
   const { prior, weight } = usePrior();
   const tagName = useTagNames();
+  // 오늘 날짜는 서버 렌더(프리렌더)에서는 알 수 없으므로 클라이언트에서만 채운다.
+  const today = useSyncExternalStore(noopSubscribe, kstToday, () => "");
   const [mode, setMode] = useState<RecMode | null>(null);
   const [passed, setPassed] = useState<Record<string, true>>({});
 
@@ -50,8 +54,8 @@ export default function RecommendClient() {
     [loggedIn, catalog.problems, mine.problems, local],
   );
   const ctx = useMemo<RecContext>(
-    () => ({ today: kstToday(), tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(), tagName }),
-    [catalog.problems, tagName],
+    () => ({ today, tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(), tagName }),
+    [today, catalog.problems, tagName],
   );
   // 방식별 추천 후보 (카드의 개수 표시와 선택 시 결과에 같이 씀)
   const byMode = useMemo(
@@ -59,7 +63,7 @@ export default function RecommendClient() {
     [list, records, platforms, prior, ctx],
   );
 
-  const loading = session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading");
+  const loading = !today || session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading");
   const failed = catalog.status === "error" || (loggedIn && mine.status === "error");
   const stats = loggedIn ? myStats.stats : null;
   const avg = stats?.temperature?.avg ?? null;

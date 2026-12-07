@@ -17,6 +17,13 @@ export const THEMES: { id: ThemeId; label: string; desc: string; colors: [string
 export const THEME_KEY = "algo-route:theme";
 const LANG_KEY = "algo-route:lang";
 const EVT = "algo-route:prefs";
+
+type PrefsPatch = { platforms?: Platform[]; defaultLanguage?: Lang | null };
+let prefsRemote: ((patch: PrefsPatch) => void) | null = null;
+/** 로그인 동기화 후 설정 변경을 서버에 저장하는 함수를 등록한다 (user-settings.ts 를 import 하지 않기 위함). */
+export function setPrefsRemote(fn: ((patch: PrefsPatch) => void) | null) {
+  prefsRemote = fn;
+}
 const LANG_IDS: Lang[] = ["java", "python", "cpp", "javascript"];
 
 const isTheme = (v: unknown): v is ThemeId => THEMES.some((t) => t.id === v);
@@ -83,6 +90,7 @@ export function setDefaultLang(l: Lang) {
     localStorage.setItem(LANG_KEY, l);
   } catch {}
   window.dispatchEvent(new Event(EVT));
+  prefsRemote?.({ defaultLanguage: l });
 }
 
 export const PLATFORMS: { id: Platform; label: string; desc: string }[] = [
@@ -118,6 +126,32 @@ export function setPlatforms(list: Platform[]) {
   if (!list.length) return;
   try {
     localStorage.setItem(PLATFORM_KEY, JSON.stringify(list));
+  } catch {}
+  window.dispatchEvent(new Event(EVT));
+  prefsRemote?.({ platforms: list });
+}
+
+/** 로컬에 저장돼 있는 설정만 (서버에 처음 올릴 때 판단용) */
+export function hasLocalPrefs(): { platforms?: Platform[]; defaultLanguage?: Lang } {
+  const out: { platforms?: Platform[]; defaultLanguage?: Lang } = {};
+  try {
+    const raw = localStorage.getItem(PLATFORM_KEY);
+    if (raw) {
+      const list = (JSON.parse(raw) as string[]).filter((p) => ALL_PLATFORMS.includes(p as Platform)) as Platform[];
+      if (list.length) out.platforms = list;
+    }
+    const l = localStorage.getItem(LANG_KEY);
+    if (LANG_IDS.includes(l as Lang)) out.defaultLanguage = l as Lang;
+  } catch {}
+  return out;
+}
+
+/** 서버 값을 로컬에 쓴다 (서버 호출 없음). defaultLanguage null 이면 키를 지워 기본값으로. */
+export function writeServerPrefs(p: { platforms: Platform[]; defaultLanguage: Lang | null }) {
+  try {
+    if (p.platforms.length) localStorage.setItem(PLATFORM_KEY, JSON.stringify(p.platforms));
+    if (p.defaultLanguage) localStorage.setItem(LANG_KEY, p.defaultLanguage);
+    else localStorage.removeItem(LANG_KEY);
   } catch {}
   window.dispatchEvent(new Event(EVT));
 }

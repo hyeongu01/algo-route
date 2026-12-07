@@ -4,7 +4,7 @@
 - integration-branch: feat/my-records
 - base-branch: feat/user-api-types (오케스트레이터가 모든 백엔드 기능을 마친 뒤 `api.schema.d.ts` 를 한 번 재생성해 커밋한 브랜치. `feat/temperature` 기반)
 - schemas: api.schema.d.ts @ feat/user-api-types (재생성본 — `/api/v1/users/me/problems`, `/api/v1/users/me/stats` 포함), cms.schema.d.ts 범위 밖
-- status: draft
+- status: done (런타임 확인은 백엔드 미실행으로 생략: tsc·lint·build 통과)
 
 ## 목표
 
@@ -77,11 +77,11 @@
 
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 내 기록·통계·카탈로그 스토어, 투표 함수, 이중 쓰기 제거 | 1 | - | - | feat/my-records-t0-foundation | todo |
-| T1 | 내 풀이(`/my`) 서버 기록 연동 | 2 | T0 | - | feat/my-records-t1-my | todo |
-| T2 | 마이페이지(`/me`) 통계 API 연동 | 2 | T0 | - | feat/my-records-t2-dashboard | todo |
-| T3 | 추천(`/recommend`) 서버 기록·통계 연동 | 2 | T0 | - | feat/my-records-t3-recommend | todo |
-| T4 | 체감 온도 투표 연동 (목록·풀이 화면) | 2 | T0 | - | feat/my-records-t4-votes | todo |
+| T0 | 기반: 내 기록·통계·카탈로그 스토어, 투표 함수, 이중 쓰기 제거 | 1 | - | - | feat/my-records-t0-foundation | done |
+| T1 | 내 풀이(`/my`) 서버 기록 연동 | 2 | T0 | - | feat/my-records-t1-my | done |
+| T2 | 마이페이지(`/me`) 통계 API 연동 | 2 | T0 | - | feat/my-records-t2-dashboard | done |
+| T3 | 추천(`/recommend`) 서버 기록·통계 연동 | 2 | T0 | - | feat/my-records-t3-recommend | done |
+| T4 | 체감 온도 투표 연동 (목록·풀이 화면) | 2 | T0 | - | feat/my-records-t4-votes | done |
 
 ### T0 — 기반: 내 기록·통계·카탈로그 스토어, 투표 함수, 이중 쓰기 제거
 

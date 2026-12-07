@@ -7,6 +7,8 @@ import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import MemoEditor from "@/components/MemoEditor";
 import { EDITOR_SIZES, useDefaultLang, useEditorSize } from "@/lib/prefs";
 import { useProblemAttempts, type SolveRecord } from "@/lib/api/attempts";
+import type { TemperatureVoteValue } from "@/lib/api/problems";
+import { useSession } from "@/lib/auth/client";
 import { useTagNames } from "@/lib/api/tags.client";
 import { problemHref } from "@/lib/slug";
 import { analyze, fmtTime, LANGS, type Analysis, type Lang } from "@/lib/solution";
@@ -80,7 +82,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [memo, setMemo] = useState("");
   const [result, setResult] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
-  const [vote, setVote] = useState<string | null>(null);
   const defaultLang = useDefaultLang();
   const [chosenLang, setLang] = useState<Lang | null>(null);
   const lang = chosenLang ?? defaultLang;
@@ -92,7 +93,24 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [failedSaved, setFailedSaved] = useState(false);
   /** 포기 시점에 저장을 미뤘는지 (= 저장 후 수정 불가: 로그인 상태) */
   const [deferFailed, setDeferFailed] = useState(false);
-  const { save, editable } = useProblemAttempts(problem);
+  const { save, editable, myVote, vote: saveVote } = useProblemAttempts(problem);
+  const session = useSession();
+  const authed = session.status === "authenticated";
+  // 낙관적 표시: 클릭한 값을 먼저 보여주고, 실패하면 되돌린다 (null = 서버 값 사용)
+  const [pendingVote, setPendingVote] = useState<TemperatureVoteValue | null>(null);
+  const [voteError, setVoteError] = useState<string | null>(null);
+  const vote = pendingVote ?? myVote;
+  const castVote = (v: TemperatureVoteValue) => {
+    setPendingVote(v);
+    setVoteError(null);
+    saveVote(v).then(
+      () => setPendingVote(null),
+      (e: unknown) => {
+        setPendingVote(null);
+        setVoteError(e instanceof Error ? e.message : "저장하지 못했어요");
+      },
+    );
+  };
   const tagName = useTagNames();
   const failedAt = useRef("");
   const startedAt = useRef(0);
@@ -308,16 +326,24 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
 
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
             이 문제, 체감 온도는 어땠나요? (<TempBadge t={problem.temperature} /> 기준)
-            {VOTES.map((o) => (
-              <button
-                key={o.v}
-                onClick={() => setVote(o.v)}
-                className={`rounded px-3 py-1 text-xs ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              >
-                {o.label}
-              </button>
-            ))}
-            {vote && <span className="text-xs text-emerald-600">의견이 기록되었어요 (목업)</span>}
+            {authed ? (
+              <>
+                {VOTES.map((o) => (
+                  <button
+                    key={o.v}
+                    onClick={() => castVote(o.v)}
+                    
+                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
+                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
+              </>
+            ) : (
+              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
+            )}
           </div>
         </Card>
       )}
@@ -367,10 +393,10 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                   </div>
                 )}
                 {deferFailed && failedSaved && (
-                  <div className="mt-1 text-xs text-emerald-600">{blocker ? `‘${blocker}’ 기록됨` : "기록됨"} — 이후 추천에 반영됩니다 (목업)</div>
+                  <div className="mt-1 text-xs text-emerald-600">{blocker ? `‘${blocker}’ 기록됨` : "기록됨"} — 이후 추천에 반영됩니다</div>
                 )}
                 {!deferFailed && blocker && failedSaved && (
-                  <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다 (목업)</div>
+                  <div className="mt-1 text-xs text-emerald-600">&lsquo;{blocker}&rsquo; 기록됨 — 이후 추천에 반영됩니다</div>
                 )}
               </div>
             </div>
@@ -395,16 +421,24 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
           </div>
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
             이 문제, 체감 온도는 어떤 것 같나요? (<TempBadge t={problem.temperature} /> 기준)
-            {VOTES.map((o) => (
-              <button
-                key={o.v}
-                onClick={() => setVote(o.v)}
-                className={`rounded px-3 py-1 text-xs ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-              >
-                {o.label}
-              </button>
-            ))}
-            {vote && <span className="text-xs text-emerald-600">의견이 기록되었어요 (목업)</span>}
+            {authed ? (
+              <>
+                {VOTES.map((o) => (
+                  <button
+                    key={o.v}
+                    onClick={() => castVote(o.v)}
+                    disabled={!failedSaved}
+                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                  >
+                    {o.label}
+                  </button>
+                ))}
+                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
+                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
+              </>
+            ) : (
+              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
+            )}
           </div>
         </Card>
       )}

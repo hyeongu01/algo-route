@@ -7,7 +7,7 @@ import { splitProblemId } from "@/lib/api/problems";
 import { getProblemDetail } from "@/lib/api/problems.server";
 import { idFromSlug, problemHref } from "@/lib/slug";
 
-// params는 <Suspense> 안에서 await한다 (결정 사항 6). 게시판(QnaPage → ProblemBoard)은 목업 그대로.
+// params는 <Suspense> 안에서 await한다 (결정 사항 6). 게시판(QnaPage → ProblemBoard)은 브라우저에서 API 로 조회·작성한다.
 async function QnaContent({ params }: Pick<PageProps<"/problems/[id]/qna">, "params">) {
   const { id } = await params;
   const key = splitProblemId(idFromSlug(id));

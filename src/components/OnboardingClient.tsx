@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlatformBadge, Tag } from "@/components/ui";
 import { estimateTemperature, FADE_SOLVES, type ProbeAnswer } from "@/lib/initial-temperature";
-import { saveOnboarding } from "@/lib/onboarding";
+import { submitOnboarding } from "@/lib/user-settings";
 import { bandInfo, formatTemp, type Temperature } from "@/lib/temperature";
 import type { Platform } from "@/lib/types";
 import Thermometer from "./Thermometer";
@@ -24,6 +24,7 @@ export default function OnboardingClient({ probes }: { probes: Probe[] }) {
   const router = useRouter();
   const [i, setI] = useState(0);
   const [answers, setAnswers] = useState<ProbeAnswer[]>([]);
+  const [saving, setSaving] = useState(false);
 
   if (!probes.length) {
     return (
@@ -39,8 +40,10 @@ export default function OnboardingClient({ probes }: { probes: Probe[] }) {
   if (i >= probes.length) {
     const temperature = estimateTemperature(answers);
     const info = bandInfo(temperature);
-    const start = () => {
-      saveOnboarding({ temperature, answers, at: new Date().toISOString() });
+    const start = async () => {
+      if (saving) return;
+      setSaving(true);
+      await submitOnboarding(answers);
       router.push("/recommend");
     };
     return (
@@ -64,8 +67,8 @@ export default function OnboardingClient({ probes }: { probes: Probe[] }) {
           >
             다시 해보기
           </button>
-          <button onClick={start} className="flex-1 rounded-md bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-700">
-            이 온도로 시작하기 →
+          <button onClick={start} disabled={saving} className="flex-1 rounded-md disabled:opacity-60 bg-indigo-600 py-2.5 text-sm font-medium text-white hover:bg-indigo-700">
+            {saving ? "저장 중…" : "이 온도로 시작하기 →"}
           </button>
         </div>
       </div>

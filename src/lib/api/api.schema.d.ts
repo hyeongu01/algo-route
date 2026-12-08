@@ -605,6 +605,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/users/me/tag-levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 태그별 숙련도
+         * @description 기본은 모든 태그 (slug 순). 레벨은 온도와 같은 눈금(0~100)이다.
+         *     통과 기록(기록할 때의 온도·태그)으로 계산하고, 최근 기록일수록 크게 반영한다(반감기 30일).
+         *     실패 기록은 넣지 않는다. 같은 문제는 가장 최근 통과 하나만 센다.
+         *     푼 기록이 없는 태그는 온보딩 레벨이고, 많이 풀수록 온보딩 비중이 준다.
+         */
+        get: operations["TagLevelsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -1019,6 +1042,20 @@ export interface components {
             my: components["schemas"]["MyProblemStatusResponse"] | null;
             record: components["schemas"]["MyProblemRecordSummaryResponse"];
         };
+        OverallLevelResponse: {
+            /**
+             * @description 전체 숙련도. 온도와 같은 눈금(0~100), 소수 첫째 자리까지. 통과 기록이 없으면 온보딩 레벨
+             * @example 43.5
+             */
+            value: number;
+            /** @description 온보딩(시작) 온도. 온보딩을 하지 않았으면 null (계산에는 기본값 30 을 쓴다) */
+            onboarding: number | null;
+            /**
+             * @description 시작 온도 비중 α (0~1, 소수 셋째 자리까지) = 2 / (2 + 센 문제 수). 문제당 최근 통과 하나만 센다. 화면의 "영향력 n%"
+             * @example 0.4
+             */
+            onboardingWeight: number;
+        };
         /** @description 온도 구간(20° 단위)별 푼 문제 수 */
         TemperatureBandCountsResponse: {
             /** @description 0~19° */
@@ -1082,6 +1119,8 @@ export interface components {
             attempted: number;
             /** @description 서비스 전체 문제 수 */
             totalProblems: number;
+            /** @description 전체 숙련도. 태그별 숙련도(/users/me/tag-levels)와 같은 식을 모든 통과 기록에 쓴 값 */
+            level: components["schemas"]["OverallLevelResponse"];
             byBand: components["schemas"]["TemperatureBandCountsResponse"];
             byPlatform: components["schemas"]["PlatformCountsResponse"];
             /** @description 점수. 푼 문제마다 지금 온도 구간 점수(0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6)의 합 */
@@ -1355,6 +1394,25 @@ export interface components {
              * @example 01JEXAMPLE0000000000000000
              */
             recordId: string;
+        };
+        TagLevelResponse: {
+            /**
+             * @description 필터에 쓰는 값
+             * @example sliding-window
+             */
+            slug: string;
+            /**
+             * @description 화면 표시 이름
+             * @example 슬라이딩 윈도우
+             */
+            name: string;
+            /**
+             * @description 숙련도. 온도와 같은 눈금(0~100), 소수 첫째 자리까지. 푼 기록이 없는 태그는 온보딩 레벨
+             * @example 43.5
+             */
+            level: number;
+            /** @description 이 태그로 마지막 통과한 시각. 통과 기록이 없으면 null */
+            lastSolvedAt: components["schemas"]["DateResponse"] | null;
         };
     };
     responses: never;
@@ -2891,6 +2949,48 @@ export interface operations {
             };
             /** @description 오늘 한도 초과. error.code 는 AI_QUOTA_EXCEEDED, error.details 는 { feature, limit, remaining, resetAt(epoch ms) } */
             429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TagLevelsController_list: {
+        parameters: {
+            query?: {
+                /** @description 태그 slug (tags=dp&tags=greedy 또는 tags=dp,greedy). 없으면 모든 태그. 없는 slug 는 무시한다 */
+                tags?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["TagLevelResponse"][];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

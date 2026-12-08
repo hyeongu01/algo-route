@@ -570,8 +570,10 @@ export interface paths {
         put?: never;
         /**
          * 문제 추천
-         * @description 하루 한도(recommend)에서 1회 차감한다. 처리에 실패하면 차감을 되돌린다.
-         *     현재는 LLM 을 호출하지 않는 더미 응답이다.
+         * @description 사용자 설정(preferences.platforms)의 플랫폼에서 아직 통과하지 않은 문제 중에서 추천한다.
+         *     카탈로그에 있는 문제만 나간다. 본문은 생략해도 된다 (count 기본 3).
+         *     하루 한도(recommend)에서 1회 차감한다. 처리에 실패하거나 추천할 문제가 없으면 차감하지 않는다.
+         *     현재는 LLM 을 호출하지 않는 더미 응답이다 (온도 낮은 순).
          */
         post: operations["AiFeaturesController_recommend"];
         delete?: never;
@@ -591,7 +593,9 @@ export interface paths {
         put?: never;
         /**
          * 풀이 분석
-         * @description 하루 한도(analysis)에서 1회 차감한다. 처리에 실패하면 차감을 되돌린다.
+         * @description 기록당 한 번 분석해 저장한다. 처음 분석할 때만 하루 한도(analysis)에서 1회 차감하고,
+         *     이미 분석한 기록이면 차감 없이 저장된 결과를 준다. 처리에 실패하면 차감을 되돌린다.
+         *     저장된 결과는 풀이 기록 응답의 aiAnalysis 로도 나간다.
          *     현재는 LLM 을 호출하지 않는 더미 응답이다.
          */
         post: operations["AiFeaturesController_analyze"];
@@ -823,6 +827,22 @@ export interface components {
         AttemptResult: "solved" | "failed";
         /** @enum {string} */
         Language: "java" | "python" | "cpp" | "javascript";
+        AnalysisResponse: {
+            /**
+             * @description 한 줄 요약
+             * @example 정확하고 읽기 쉬운 풀이
+             */
+            summary: string;
+            /**
+             * @description 시간복잡도
+             * @example O(n log n)
+             */
+            timeComplexity: string;
+            /** @description 개선 제안 */
+            suggestions: string[];
+            /** @description 분석한 시각 */
+            createdAt: components["schemas"]["DateResponse"];
+        };
         AttemptResponse: {
             id: string;
             /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
@@ -835,6 +855,8 @@ export interface components {
             /** @description 실패했을 때 막힌 지점 */
             blocker: string | null;
             createdAt: components["schemas"]["DateResponse"];
+            /** @description AI 분석 결과. 분석하지 않았으면 null */
+            aiAnalysis: components["schemas"]["AnalysisResponse"] | null;
         };
         MyProblemRecordResponse: {
             /**
@@ -1290,12 +1312,26 @@ export interface components {
             /** @description 풀이 분석 */
             analysis: components["schemas"]["AiQuotaItemResponse"];
         };
-        RecommendedProblemResponse: {
+        ProblemSummaryResponse: {
+            /** @description 문제 id (ULID) */
+            id: string;
+            platform: components["schemas"]["Platform"];
             /**
-             * @description 문제 제목
-             * @example 두 수의 합
+             * @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호. 상세 조회 경로에 쓴다
+             * @example move-zeroes
              */
+            externalId: string;
+            /** @example Move Zeroes */
             title: string;
+            /** @description 원문 링크 */
+            url: string;
+            /** @description 온도 0~100 (높을수록 어렵다) */
+            temperature: number;
+            tags: components["schemas"]["TagResponse"][];
+        };
+        RecommendedProblemResponse: {
+            /** @description 추천 문제. 카탈로그에 있는 문제만 나간다. 상세 경로는 /problems/{platform}/{externalId} */
+            problem: components["schemas"]["ProblemSummaryResponse"];
             /**
              * @description 추천 이유
              * @example 최근 해시 문제가 약해서 추천
@@ -1303,21 +1339,15 @@ export interface components {
             reason: string;
         };
         RecommendationResponse: {
+            /** @description 추천 순서대로. 추천할 문제가 없으면 빈 배열 (이때는 한도를 쓰지 않는다) */
             recommendations: components["schemas"]["RecommendedProblemResponse"][];
         };
-        AnalysisResponse: {
+        RecommendBody: {
             /**
-             * @description 한 줄 요약
-             * @example 정확하고 읽기 쉬운 풀이
+             * @description 추천 개수
+             * @default 3
              */
-            summary: string;
-            /**
-             * @description 시간복잡도
-             * @example O(n log n)
-             */
-            timeComplexity: string;
-            /** @description 개선 제안 */
-            suggestions: string[];
+            count: number;
         };
         AnalyzeSolutionBody: {
             /**
@@ -2764,7 +2794,11 @@ export interface operations {
             path?: never;
             cookie?: never;
         };
-        requestBody?: never;
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RecommendBody"];
+            };
+        };
         responses: {
             200: {
                 headers: {
@@ -2774,6 +2808,15 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["RecommendationResponse"];
                     };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 로그인 세션이 없거나 만료됨 */
@@ -2830,6 +2873,15 @@ export interface operations {
             };
             /** @description 로그인 세션이 없거나 만료됨 */
             401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 기록이거나 내 기록이 아님. error.code 는 attempt_not_found */
+            404: {
                 headers: {
                     [name: string]: unknown;
                 };

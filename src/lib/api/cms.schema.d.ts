@@ -230,12 +230,14 @@ export interface components {
              */
             code?: string;
             /**
-             * @description 입력값 검증 실패일 때만 있다. 항목별 메시지 배열
+             * @description 있을 때만. 입력값 검증 실패면 항목별 메시지 배열, 예외가 부가 정보를 담았으면 객체 (예: AI_QUOTA_EXCEEDED 는 { feature, limit, remaining, resetAt(epoch ms) })
              * @example [
              *       "email must be an email"
              *     ]
              */
-            details?: string[];
+            details?: string[] | {
+                [key: string]: unknown;
+            };
         };
         ErrorResponse: {
             /**
@@ -464,7 +466,9 @@ export interface components {
             attemptCount: number;
             createdAt: components["schemas"]["DateResponse"];
             updatedAt: components["schemas"]["DateResponse"];
+            /** @description AI 풀이 평가(분석)에 넣는 문제 요약. 사용자에게 노출하지 않는다. 원문 복사 금지, 풀이·힌트 금지 */
             summary: string | null;
+            /** @description AI 풀이 평가(분석)에 넣는 입력 제한, 한 줄에 하나. 사용자에게 노출하지 않는다 */
             constraints: string | null;
         };
         CreateProblemBody: {
@@ -478,9 +482,9 @@ export interface components {
             title: string;
             /** @description 온도 0~100 (높을수록 어렵다). 우리가 정한다 */
             temperature: number;
-            /** @description 우리가 쓴 문제 요약 (원문 복사 금지). AI 평가 문맥. 빈 문자열·null 이면 비운다 */
+            /** @description AI 풀이 평가(분석)에 넣는 문제 요약. 사용자에게 노출하지 않는다. 원문 복사 금지, 풀이·힌트 금지. 빈 문자열·null 이면 비운다 */
             summary?: string | null;
-            /** @description 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 빈 문자열·null 이면 비운다 */
+            /** @description AI 풀이 평가(분석)에 넣는 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 사용자에게 노출하지 않는다. 빈 문자열·null 이면 비운다 */
             constraints?: string | null;
             /**
              * @description 태그 slug 목록. 있는 태그만 쓸 수 있다 (없으면 400, error.code: unknown_tags)
@@ -496,9 +500,9 @@ export interface components {
             title?: string;
             /** @description 온도 0~100 (높을수록 어렵다). 우리가 정한다 */
             temperature?: number;
-            /** @description 우리가 쓴 문제 요약 (원문 복사 금지). AI 평가 문맥. 빈 문자열·null 이면 비운다 */
+            /** @description AI 풀이 평가(분석)에 넣는 문제 요약. 사용자에게 노출하지 않는다. 원문 복사 금지, 풀이·힌트 금지. 빈 문자열·null 이면 비운다 */
             summary?: string | null;
-            /** @description 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 빈 문자열·null 이면 비운다 */
+            /** @description AI 풀이 평가(분석)에 넣는 입력 제한, 한 줄에 하나 (예: "1 ≤ n ≤ 10^4"). 사용자에게 노출하지 않는다. 빈 문자열·null 이면 비운다 */
             constraints?: string | null;
             /**
              * @description 태그 slug 목록. 있는 태그만 쓸 수 있다 (없으면 400, error.code: unknown_tags)

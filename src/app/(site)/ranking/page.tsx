@@ -1,12 +1,11 @@
 import RankingBoard from "@/components/RankingBoard";
-import { POINTS } from "@/lib/analysis";
-import { TEMP_BANDS } from "@/lib/temperature";
+import { BAND_POINTS, TEMP_BANDS } from "@/lib/temperature";
 
-const scoring = TEMP_BANDS.map((b) => `${b.name} ${POINTS[b.band]}`).join(" · ");
+const scoring = TEMP_BANDS.map((b) => `${b.name} ${BAND_POINTS[b.band]}`).join(" · ");
 
 export default function Ranking() {
   return (
-    <div className="space-y-6">
+    <div className="mx-auto max-w-5xl space-y-6">
       <div>
         <h1 className="text-2xl font-bold">랭킹</h1>
         <p className="mt-1 text-sm text-gray-500">

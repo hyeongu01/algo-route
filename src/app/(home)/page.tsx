@@ -3,7 +3,6 @@ import Link from "next/link";
 import HomeCta from "@/components/HomeCta";
 import HomeHeader from "@/components/HomeHeader";
 import RecentQuestions from "@/components/RecentQuestions";
-import { FADE_SOLVES } from "@/lib/initial-temperature";
 import { MODES } from "@/lib/recommend";
 import { TEMP_BANDS } from "@/lib/temperature";
 import Thermometer from "@/components/Thermometer";
@@ -12,7 +11,7 @@ const STEPS = [
   { icon: "📝", title: "시작 온도 정하기", body: "가입하고 문제 몇 개에 '쉬워요 / 쉽지 않아요'만 답하면 지금 내 온도가 정해져요." },
   { icon: "🎯", title: "맞춤 추천 받기", body: "내 온도에 맞는 문제를 복습, 약점 보강, 새로운 개념 등 원하는 방식으로 골라 받아요." },
   { icon: "⌨️", title: "풀고 기록하기", body: "풀이 화면에서 코드와 메모, 걸린 시간을 남기면 성공률과 속도가 분석돼요." },
-  { icon: "📈", title: "온도가 올라가요", body: `풀수록 실제 기록이 온도에 반영돼요. ${FADE_SOLVES}문제를 풀면 시작 온도는 더 이상 영향을 주지 않아요.` },
+  { icon: "📈", title: "온도가 올라가요", body: "풀수록 실제 기록이 온도에 반영돼요. 2문제만 풀어도 시작 온도의 비중이 절반으로 줄고, 최근 풀이일수록 크게 반영돼요." },
 ];
 
 export const metadata = { title: "algo-route · 온도로 고르는 알고리즘 문제" };

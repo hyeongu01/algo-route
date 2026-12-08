@@ -164,6 +164,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/{platform}/{externalId}/attempts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 시작 (진행 중 풀이)
+         * @description 진행 중 풀이를 만든다. 이미 있으면 그걸 그대로 200 으로 준다 (새로 만들면 201).
+         *     문제당 하나이고, 언어는 설정의 기본 언어로 시작한다.
+         *     저장은 PATCH /attempts/{id}, 끝내기는 POST /attempts/{id}/finish, 버리기는 DELETE /attempts/{id}.
+         *     진행 중 풀이는 목록·상세의 my.status(in_progress)와 상세의 my.currentAttempt 에 나온다.
+         */
+        post: operations["MyProblemController_startAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems/{platform}/{externalId}/attempts": {
         parameters: {
             query?: never;
@@ -174,8 +197,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 풀이 기록 저장
-         * @description 저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
+         * 풀이 기록 저장 (바로 완료)
+         * @description 진행 중 풀이 없이 완료 기록을 바로 남긴다. 진행 중 풀이가 있어도 건드리지 않는다.
+         *     저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
          */
         post: operations["MyProblemController_createAttempt"];
         delete?: never;
@@ -205,6 +229,52 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 진행 중 풀이 버리기 ("처음부터")
+         * @description 진행 중인 풀이만 버릴 수 있다 (끝난 풀이는 409).
+         */
+        delete: operations["AttemptsController_discard"];
+        options?: never;
+        head?: never;
+        /**
+         * 진행 중 풀이 저장
+         * @description 보낸 필드만 바꾼다. 진행 중인 풀이만 바꿀 수 있다 (끝난 풀이는 409).
+         */
+        patch: operations["AttemptsController_update"];
+        trace?: never;
+    };
+    "/api/v1/attempts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 끝내기
+         * @description 진행 중 풀이를 같은 id 의 완료 기록으로 바꾼다 (진행 중 풀이는 사라진다).
+         *     완료 기록 저장(POST /problems/{…}/attempts)과 같이 처리한다: 기록 시각은 끝낸 시각이고,
+         *     통과면 태그별 숙련도·통계·랭킹에 반영된다. 응답의 id 는 AI 분석 recordId 로 쓴다.
+         */
+        post: operations["AttemptsController_finish"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/tags": {
         parameters: {
             query?: never;
@@ -217,96 +287,6 @@ export interface paths {
          * @description 로그인 없이 볼 수 있다. 이름순 전체 목록이며 문제 목록의 tags 필터에 slug 를 쓴다.
          */
         get: operations["TagsController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/me/problems": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 내 풀이 기록 목록
-         * @description 한 번이라도 시도한 문제를 문제당 1행으로 돌려준다. 시도하지 않은 문제는 나오지 않는다.
-         *     record.lastAttempt 는 대표 기록(통과한 시도 중 최신, 통과가 없으면 최신 시도)이고 code·memo 를 포함한다.
-         *     한 사용자가 시도한 문제 수가 적어서 size 는 최대 100 이다. 더 필요하면 page 를 이어 받는다.
-         */
-        get: operations["MyRecordsController_listProblems"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/users/me/stats": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 내 풀이 통계
-         * @description 날짜는 모두 KST(Asia/Seoul) 기준이고, "푼 날"은 문제별 첫 통과 시각의 날짜다.
-         *     같은 문제를 다시 풀어도 날짜·점수가 늘지 않는다.
-         *     - streak: 오늘 푼 문제가 있으면 오늘부터, 없으면 어제부터 거꾸로 이어진 날 수. 어제도 없으면 0
-         *     - weeklySolved: 최근 7일(오늘 포함, 달력 주 아님)에 처음 푼 문제 수
-         *     - score: 푼 문제마다 지금 온도 구간의 점수를 더한 값 (0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6). 관리자가 온도를 바꾸면 점수도 바뀐다
-         *     - today: 서버가 집계에 쓴 오늘(KST). daily 는 이 날까지 heatmapWeeks 주 범위
-         */
-        get: operations["MyRecordsController_stats"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rankings": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 랭킹
-         * @description 로그인하지 않아도 볼 수 있다. 이메일은 나가지 않고 id·이름·사진만 공개한다.
-         *     - 점수: 푼 문제마다 문제의 현재 온도 구간 점수를 더한다 (0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6). 같은 문제는 한 번만 센다
-         *     - period=all: 푼 문제가 있는 사용자를 score, solved 순으로. period=weekly: 최근 7일(KST, 오늘 포함)에 처음 푼 문제가 있는 사용자를 weeklyScore, weeklySolved 순으로
-         *     - 동점이면 같은 rank (1, 2, 2, 4). 표시 순서는 그 기간에 먼저 그 점수에 도달한 사람이 위
-         */
-        get: operations["RankingsController_list"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/api/v1/rankings/me": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * 내 순위
-         * @description 랭킹에서 내 한 줄. 그 기간에 푼 문제가 없으면 item 이 null 이다.
-         */
-        get: operations["MyRankingController_me"];
         put?: never;
         post?: never;
         delete?: never;
@@ -399,6 +379,53 @@ export interface paths {
          * @description 보낸 필드만 바꾼다. defaultLanguage: null 은 "지정 안 함". 처음 저장하면 생략한 필드는 기본값.
          */
         patch: operations["MySettingsController_updatePreferences"];
+        trace?: never;
+    };
+    "/api/v1/users/me/problems": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 풀이 기록 목록
+         * @description 한 번이라도 시도한 문제를 문제당 1행으로 돌려준다. 시도하지 않은 문제는 나오지 않는다.
+         *     record.lastAttempt 는 대표 기록(통과한 시도 중 최신, 통과가 없으면 최신 시도)이고 code·memo 를 포함한다.
+         *     한 사용자가 시도한 문제 수가 적어서 size 는 최대 100 이다. 더 필요하면 page 를 이어 받는다.
+         */
+        get: operations["MyRecordsController_listProblems"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/stats": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 풀이 통계
+         * @description 날짜는 모두 KST(Asia/Seoul) 기준이고, "푼 날"은 문제별 첫 통과 시각의 날짜다.
+         *     같은 문제를 다시 풀어도 날짜·점수가 늘지 않는다.
+         *     - streak: 오늘 푼 문제가 있으면 오늘부터, 없으면 어제부터 거꾸로 이어진 날 수. 어제도 없으면 0
+         *     - weeklySolved: 최근 7일(오늘 포함, 달력 주 아님)에 처음 푼 문제 수
+         *     - score: 푼 문제마다 지금 온도 구간의 점수를 더한 값 (0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6). 관리자가 온도를 바꾸면 점수도 바뀐다
+         *     - today: 서버가 집계에 쓴 오늘(KST). daily 는 이 날까지 heatmapWeeks 주 범위
+         */
+        get: operations["MyRecordsController_stats"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/problems/{platform}/{externalId}/questions": {
@@ -539,6 +566,138 @@ export interface paths {
         patch: operations["MyBoardController_updateAnswer"];
         trace?: never;
     };
+    "/api/v1/rankings": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 랭킹
+         * @description 로그인하지 않아도 볼 수 있다. 이메일은 나가지 않고 id·이름·사진만 공개한다.
+         *     - 점수: 푼 문제마다 문제의 현재 온도 구간 점수를 더한다 (0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6). 같은 문제는 한 번만 센다
+         *     - period=all: 푼 문제가 있는 사용자를 score, solved 순으로. period=weekly: 최근 7일(KST, 오늘 포함)에 처음 푼 문제가 있는 사용자를 weeklyScore, weeklySolved 순으로
+         *     - 동점이면 같은 rank (1, 2, 2, 4). 표시 순서는 그 기간에 먼저 그 점수에 도달한 사람이 위
+         */
+        get: operations["RankingsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/rankings/me": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 순위
+         * @description 랭킹에서 내 한 줄. 그 기간에 푼 문제가 없으면 item 이 null 이다.
+         */
+        get: operations["MyRankingController_me"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/quota": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 AI 사용량
+         * @description 기능별 하루 한도와 남은 횟수. 한도는 UTC 자정에 초기화된다. 호출해도 횟수가 줄지 않는다.
+         */
+        get: operations["AiFeaturesController_quota"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/recommendations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 문제 추천
+         * @description 사용자 설정(preferences.platforms)의 플랫폼에서 아직 통과하지 않은 문제 중에서 추천한다.
+         *     카탈로그에 있는 문제만 나간다. 본문은 생략해도 된다 (count 기본 3).
+         *     하루 한도(recommend)에서 1회 차감한다. 처리에 실패하거나 추천할 문제가 없으면 차감하지 않는다.
+         *     현재는 LLM 을 호출하지 않는 더미 응답이다 (온도 낮은 순).
+         */
+        post: operations["AiFeaturesController_recommend"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ai/analyses": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 분석
+         * @description 기록당 한 번 분석해 저장한다. 처음 분석할 때만 하루 한도(analysis)에서 1회 차감하고,
+         *     이미 분석한 기록이면 차감 없이 저장된 결과를 준다. 처리에 실패하면 차감을 되돌린다.
+         *     저장된 결과는 풀이 기록 응답의 aiAnalysis 로도 나간다.
+         *     현재는 LLM 을 호출하지 않는 더미 응답이다.
+         */
+        post: operations["AiFeaturesController_analyze"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/me/tag-levels": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * 내 태그별 숙련도
+         * @description 기본은 모든 태그 (slug 순). 레벨은 온도와 같은 눈금(0~100)이다.
+         *     통과 기록(기록할 때의 온도·태그)으로 계산하고, 최근 기록일수록 크게 반영한다(반감기 30일).
+         *     실패 기록은 넣지 않는다. 같은 문제는 가장 최근 통과 하나만 센다.
+         *     푼 기록이 없는 태그는 온보딩 레벨이고, 많이 풀수록 온보딩 비중이 준다.
+         */
+        get: operations["TagLevelsController_list"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
@@ -555,12 +714,14 @@ export interface components {
              */
             code?: string;
             /**
-             * @description 입력값 검증 실패일 때만 있다. 항목별 메시지 배열
+             * @description 있을 때만. 입력값 검증 실패면 항목별 메시지 배열, 예외가 부가 정보를 담았으면 객체 (예: AI_QUOTA_EXCEEDED 는 { feature, limit, remaining, resetAt(epoch ms) })
              * @example [
              *       "email must be an email"
              *     ]
              */
-            details?: string[];
+            details?: string[] | {
+                [key: string]: unknown;
+            };
         };
         ErrorResponse: {
             /**
@@ -722,13 +883,13 @@ export interface components {
         TemperatureVoteValue: "easier" | "fit" | "harder";
         MyProblemStatusResponse: {
             /**
-             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @description 우선순위 solved > in_progress > failed > unsolved. solved: 통과 기록이 있음(다시 풀고 있어도), in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음
              * @enum {string}
              */
-            status: "solved" | "failed" | "unsolved";
-            /** @description 풀이 기록 수 */
+            status: "solved" | "in_progress" | "failed" | "unsolved";
+            /** @description 완료한 풀이 기록 수 (진행 중 풀이는 세지 않는다) */
             attemptCount: number;
-            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            /** @description 마지막 완료 기록 시각. 완료 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
             myVote: components["schemas"]["TemperatureVoteValue"] | null;
@@ -759,6 +920,22 @@ export interface components {
         AttemptResult: "solved" | "failed";
         /** @enum {string} */
         Language: "java" | "python" | "cpp" | "javascript";
+        AnalysisResponse: {
+            /**
+             * @description 한 줄 요약
+             * @example 정확하고 읽기 쉬운 풀이
+             */
+            summary: string;
+            /**
+             * @description 시간복잡도
+             * @example O(n log n)
+             */
+            timeComplexity: string;
+            /** @description 개선 제안 */
+            suggestions: string[];
+            /** @description 분석한 시각 */
+            createdAt: components["schemas"]["DateResponse"];
+        };
         AttemptResponse: {
             id: string;
             /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
@@ -771,21 +948,39 @@ export interface components {
             /** @description 실패했을 때 막힌 지점 */
             blocker: string | null;
             createdAt: components["schemas"]["DateResponse"];
+            /** @description AI 분석 결과. 분석하지 않았으면 null */
+            aiAnalysis: components["schemas"]["AnalysisResponse"] | null;
+        };
+        CurrentAttemptResponse: {
+            /** @description 진행 중 풀이 id. PATCH·DELETE /attempts/{id}, POST /attempts/{id}/finish 에 쓴다. 끝내면 완료 기록은 새 id 를 받는다 */
+            id: string;
+            /** @description 아직 고르지 않았으면 null */
+            language: components["schemas"]["Language"] | null;
+            code: string;
+            memo: string;
+            /** @description 지금까지 걸린 시간 (초) */
+            seconds: number;
+            /** @description 시작한 시각 */
+            createdAt: components["schemas"]["DateResponse"];
+            /** @description 마지막으로 저장한 시각 */
+            updatedAt: components["schemas"]["DateResponse"];
         };
         MyProblemRecordResponse: {
             /**
-             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @description 우선순위 solved > in_progress > failed > unsolved. solved: 통과 기록이 있음(다시 풀고 있어도), in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음
              * @enum {string}
              */
-            status: "solved" | "failed" | "unsolved";
-            /** @description 풀이 기록 수 */
+            status: "solved" | "in_progress" | "failed" | "unsolved";
+            /** @description 완료한 풀이 기록 수 (진행 중 풀이는 세지 않는다) */
             attemptCount: number;
-            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            /** @description 마지막 완료 기록 시각. 완료 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
             myVote: components["schemas"]["TemperatureVoteValue"] | null;
-            /** @description 풀이 기록, 최신순 */
+            /** @description 완료한 풀이 기록, 최신순 (진행 중 풀이는 currentAttempt) */
             attempts: components["schemas"]["AttemptResponse"][];
+            /** @description 진행 중인 풀이. 없으면 null */
+            currentAttempt: components["schemas"]["CurrentAttemptResponse"] | null;
         };
         ProblemDetailResponse: {
             /** @description 문제 id (ULID) */
@@ -805,13 +1000,6 @@ export interface components {
             tags: components["schemas"]["TagResponse"][];
             /** @description 내 풀이 상태와 기록. 로그인하지 않았으면 null */
             my: components["schemas"]["MyProblemRecordResponse"] | null;
-            /** @description 문제 요약 (원문 아님) */
-            summary: string | null;
-            /**
-             * @description 입력 제한
-             * @example 1 ≤ n ≤ 10^4
-             */
-            constraints: string | null;
         };
         CreateAttemptBody: {
             /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
@@ -836,6 +1024,31 @@ export interface components {
             /** @description easier: 덜 뜨거웠다, fit: 적당했다, harder: 더 뜨거웠다 */
             vote: components["schemas"]["TemperatureVoteValue"];
         };
+        UpdateAttemptDraftBody: {
+            language?: components["schemas"]["Language"];
+            /** @description 작성 중인 코드 (빈 문자열 가능) */
+            code?: string;
+            /** @description 메모 */
+            memo?: string;
+            /** @description 지금까지 걸린 시간 (초, 최대 하루) */
+            seconds?: number;
+        };
+        FinishAttemptBody: {
+            /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
+            result: components["schemas"]["AttemptResult"];
+            language: components["schemas"]["Language"];
+            /** @description 제출한 코드 */
+            code: string;
+            /**
+             * @description 메모. 보내지 않으면 빈 문자열
+             * @default
+             */
+            memo: string;
+            /** @description 풀이에 걸린 시간 (초, 최대 하루) */
+            seconds?: number | null;
+            /** @description 실패했을 때 막힌 지점 (예: "시간 초과"). 빈 문자열이면 null */
+            blocker?: string | null;
+        };
         TagWithCountResponse: {
             /**
              * @description 필터에 쓰는 값
@@ -853,15 +1066,67 @@ export interface components {
              */
             problemCount: number;
         };
+        OnboardingAnswerResponse: {
+            platform: components["schemas"]["Platform"];
+            /** @example move-zeroes */
+            externalId: string;
+            /** @description 답한 시점의 문제 온도 0~100 */
+            temperature: number;
+            /** @description true: 쉬워요 */
+            easy: boolean;
+        };
+        OnboardingResponse: {
+            /** @description 추정한 초기 온도 (10~90 정수) */
+            temperature: number;
+            /** @description 추정에 쓴 답변 (보낸 순서, 없는 문제 제외) */
+            answers: components["schemas"]["OnboardingAnswerResponse"][];
+            /** @description 마지막으로 온보딩을 마친 시각 */
+            completedAt: components["schemas"]["DateResponse"];
+        };
+        PreferencesResponse: {
+            /** @description 추천 대상 플랫폼. 저장 전이면 전부 */
+            platforms: components["schemas"]["Platform"][];
+            /** @description 기본 언어. 지정 안 했으면 null */
+            defaultLanguage: components["schemas"]["Language"] | null;
+            /** @description 마지막 저장 시각. 한 번도 저장하지 않았으면 null (기본값) */
+            updatedAt: components["schemas"]["DateResponse"] | null;
+        };
+        UserSettingsResponse: {
+            /** @description 온보딩을 안 했으면 null */
+            onboarding: components["schemas"]["OnboardingResponse"] | null;
+            preferences: components["schemas"]["PreferencesResponse"];
+        };
+        OnboardingAnswerBody: {
+            platform: components["schemas"]["Platform"];
+            /**
+             * @description 플랫폼의 문제 식별자
+             * @example move-zeroes
+             */
+            externalId: string;
+            /** @description true: 쉬워요, false: 쉽지 않아요 */
+            easy: boolean;
+        };
+        OnboardingBody: {
+            /** @description 같은 문제가 여러 번 오면 마지막 답을 쓴다. 없는 문제는 무시한다 */
+            answers: components["schemas"]["OnboardingAnswerBody"][];
+        };
+        UpdatePreferencesBody: {
+            /** @description 추천 대상 플랫폼. 1개 이상, 중복 불가. 생략하면 그대로 */
+            platforms?: components["schemas"]["Platform"][];
+            /** @description 풀이 화면 기본 언어. null 이면 지정 안 함, 생략하면 그대로 */
+            defaultLanguage?: components["schemas"]["Language"] | null;
+        };
         MyProblemRecordSummaryResponse: {
-            /** @description 첫 시도 시각 */
-            firstAttemptedAt: components["schemas"]["DateResponse"];
+            /** @description 첫 완료 기록 시각. 진행 중 풀이만 있으면 null */
+            firstAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 첫 통과 시각. 이 날짜(KST)가 "푼 날"이다. 통과가 없으면 null */
             firstSolvedAt: components["schemas"]["DateResponse"] | null;
             /** @description 마지막 통과 시각. 통과가 없으면 null */
             lastSolvedAt: components["schemas"]["DateResponse"] | null;
-            /** @description 대표 기록: 통과한 시도 중 최신, 없으면 최신 시도 */
-            lastAttempt: components["schemas"]["AttemptResponse"];
+            /** @description 대표 기록: 통과한 시도 중 최신, 없으면 최신 시도. 진행 중 풀이만 있으면 null */
+            lastAttempt: components["schemas"]["AttemptResponse"] | null;
+            /** @description 진행 중인 풀이. 없으면 null */
+            currentAttempt: components["schemas"]["CurrentAttemptResponse"] | null;
         };
         MyProblemItemResponse: {
             /** @description 문제 id (ULID) */
@@ -882,6 +1147,20 @@ export interface components {
             /** @description 내 풀이 상태 (이 목록에서는 항상 있음) */
             my: components["schemas"]["MyProblemStatusResponse"] | null;
             record: components["schemas"]["MyProblemRecordSummaryResponse"];
+        };
+        OverallLevelResponse: {
+            /**
+             * @description 전체 숙련도. 온도와 같은 눈금(0~100), 소수 첫째 자리까지. 통과 기록이 없으면 온보딩 레벨
+             * @example 43.5
+             */
+            value: number;
+            /** @description 온보딩(시작) 온도. 온보딩을 하지 않았으면 null (계산에는 기본값 30 을 쓴다) */
+            onboarding: number | null;
+            /**
+             * @description 시작 온도 비중 α (0~1, 소수 셋째 자리까지) = 2 / (2 + 센 문제 수). 문제당 최근 통과 하나만 센다. 화면의 "영향력 n%"
+             * @example 0.4
+             */
+            onboardingWeight: number;
         };
         /** @description 온도 구간(20° 단위)별 푼 문제 수 */
         TemperatureBandCountsResponse: {
@@ -942,10 +1221,14 @@ export interface components {
             today: string;
             /** @description 푼 문제 수 (통과 시도가 있는 문제, 문제 기준) */
             solved: number;
-            /** @description 시도한 문제 수 (통과·실패 모두) */
+            /** @description 시도한 문제 수 (완료 기록이 있는 문제, 통과·실패 모두) */
             attempted: number;
+            /** @description 시도중인 문제 수 (통과 없이 진행 중인 풀이가 있는 문제) */
+            inProgress: number;
             /** @description 서비스 전체 문제 수 */
             totalProblems: number;
+            /** @description 전체 숙련도. 태그별 숙련도(/users/me/tag-levels)와 같은 식을 모든 통과 기록에 쓴 값 */
+            level: components["schemas"]["OverallLevelResponse"];
             byBand: components["schemas"]["TemperatureBandCountsResponse"];
             byPlatform: components["schemas"]["PlatformCountsResponse"];
             /** @description 점수. 푼 문제마다 지금 온도 구간 점수(0~19°:1, 20~39°:2, 40~59°:3, 60~79°:5, 80°+:6)의 합 */
@@ -960,120 +1243,10 @@ export interface components {
             temperature: components["schemas"]["MyTemperatureResponse"] | null;
             /** @description 모든 태그, 이름순 */
             topics: components["schemas"]["TopicStatResponse"][];
-            /** @description 첫 통과 월별 문제 수, 오래된 달부터. 0인 달은 없음 */
+            /** @description 최근 6개월(이번 달 포함, KST) 첫 통과 문제 수. 항상 6개, 오래된 달부터. 푼 문제가 없는 달은 0 */
             monthly: components["schemas"]["MonthlyCountResponse"][];
             /** @description 최근 heatmapWeeks 주의 날짜별 처음 푼 문제 수, 날짜순. 0인 날은 없음 */
             daily: components["schemas"]["DailyCountResponse"][];
-        };
-        RankingUserResponse: {
-            /**
-             * @description 사용자 id (ULID)
-             * @example 01JEXAMPLE0000000000000000
-             */
-            id: string;
-            /**
-             * @description 표시 이름
-             * @example 알고리즘러
-             */
-            name: string;
-            /** @description 프로필 사진 URL. 없으면 null */
-            picture: string | null;
-        };
-        RankingItemResponse: {
-            /**
-             * @description 순위 (1부터). 동점이면 같은 값 (1, 2, 2, 4)
-             * @example 1
-             */
-            rank: number;
-            user: components["schemas"]["RankingUserResponse"];
-            /**
-             * @description 전체 푼 문제 수
-             * @example 12
-             */
-            solved: number;
-            /**
-             * @description 전체 점수
-             * @example 40
-             */
-            score: number;
-            /**
-             * @description 최근 7일 푼 문제 수
-             * @example 3
-             */
-            weeklySolved: number;
-            /**
-             * @description 최근 7일 점수 (period=weekly 의 정렬 기준)
-             * @example 9
-             */
-            weeklyScore: number;
-            /**
-             * @description 연속 일수 (오늘 또는 어제까지)
-             * @example 4
-             */
-            streak: number;
-            /** @description 푼 문제가 있는 플랫폼 */
-            platforms: components["schemas"]["Platform"][];
-        };
-        /** @enum {string} */
-        RankingPeriod: "all" | "weekly";
-        MyRankingResponse: {
-            /** @description 그 기간에 푼 문제가 없으면 null (순위 없음) */
-            item: components["schemas"]["RankingItemResponse"] | null;
-            /**
-             * @description 그 기간 랭킹에 오른 전체 사용자 수 ("n명 중 k위")
-             * @example 42
-             */
-            rankedUsers: number;
-        };
-        OnboardingAnswerResponse: {
-            platform: components["schemas"]["Platform"];
-            /** @example move-zeroes */
-            externalId: string;
-            /** @description 답한 시점의 문제 온도 0~100 */
-            temperature: number;
-            /** @description true: 쉬워요 */
-            easy: boolean;
-        };
-        OnboardingResponse: {
-            /** @description 추정한 초기 온도 (10~90 정수) */
-            temperature: number;
-            /** @description 추정에 쓴 답변 (보낸 순서, 없는 문제 제외) */
-            answers: components["schemas"]["OnboardingAnswerResponse"][];
-            /** @description 마지막으로 온보딩을 마친 시각 */
-            completedAt: components["schemas"]["DateResponse"];
-        };
-        PreferencesResponse: {
-            /** @description 추천 대상 플랫폼. 저장 전이면 전부 */
-            platforms: components["schemas"]["Platform"][];
-            /** @description 기본 언어. 지정 안 했으면 null */
-            defaultLanguage: components["schemas"]["Language"] | null;
-            /** @description 마지막 저장 시각. 한 번도 저장하지 않았으면 null (기본값) */
-            updatedAt: components["schemas"]["DateResponse"] | null;
-        };
-        UserSettingsResponse: {
-            /** @description 온보딩을 안 했으면 null */
-            onboarding: components["schemas"]["OnboardingResponse"] | null;
-            preferences: components["schemas"]["PreferencesResponse"];
-        };
-        OnboardingAnswerBody: {
-            platform: components["schemas"]["Platform"];
-            /**
-             * @description 플랫폼의 문제 식별자
-             * @example move-zeroes
-             */
-            externalId: string;
-            /** @description true: 쉬워요, false: 쉽지 않아요 */
-            easy: boolean;
-        };
-        OnboardingBody: {
-            /** @description 같은 문제가 여러 번 오면 마지막 답을 쓴다. 없는 문제는 무시한다 */
-            answers: components["schemas"]["OnboardingAnswerBody"][];
-        };
-        UpdatePreferencesBody: {
-            /** @description 추천 대상 플랫폼. 1개 이상, 중복 불가. 생략하면 그대로 */
-            platforms?: components["schemas"]["Platform"][];
-            /** @description 풀이 화면 기본 언어. null 이면 지정 안 함, 생략하면 그대로 */
-            defaultLanguage?: components["schemas"]["Language"] | null;
         };
         BoardProblemResponse: {
             platform: components["schemas"]["Platform"];
@@ -1205,6 +1378,149 @@ export interface components {
              * @default false
              */
             spoiler: boolean;
+        };
+        RankingUserResponse: {
+            /**
+             * @description 사용자 id (ULID)
+             * @example 01JEXAMPLE0000000000000000
+             */
+            id: string;
+            /**
+             * @description 표시 이름
+             * @example 알고리즘러
+             */
+            name: string;
+            /** @description 프로필 사진 URL. 없으면 null */
+            picture: string | null;
+        };
+        RankingItemResponse: {
+            /**
+             * @description 순위 (1부터). 동점이면 같은 값 (1, 2, 2, 4)
+             * @example 1
+             */
+            rank: number;
+            user: components["schemas"]["RankingUserResponse"];
+            /**
+             * @description 전체 푼 문제 수
+             * @example 12
+             */
+            solved: number;
+            /**
+             * @description 전체 점수
+             * @example 40
+             */
+            score: number;
+            /**
+             * @description 최근 7일 푼 문제 수
+             * @example 3
+             */
+            weeklySolved: number;
+            /**
+             * @description 최근 7일 점수 (period=weekly 의 정렬 기준)
+             * @example 9
+             */
+            weeklyScore: number;
+            /**
+             * @description 연속 일수 (오늘 또는 어제까지)
+             * @example 4
+             */
+            streak: number;
+            /** @description 푼 문제가 있는 플랫폼 */
+            platforms: components["schemas"]["Platform"][];
+        };
+        /** @enum {string} */
+        RankingPeriod: "all" | "weekly";
+        MyRankingResponse: {
+            /** @description 그 기간에 푼 문제가 없으면 null (순위 없음) */
+            item: components["schemas"]["RankingItemResponse"] | null;
+            /**
+             * @description 그 기간 랭킹에 오른 전체 사용자 수 ("n명 중 k위")
+             * @example 42
+             */
+            rankedUsers: number;
+        };
+        AiQuotaItemResponse: {
+            /**
+             * @description 하루 허용 횟수 (UTC 기준)
+             * @example 5
+             */
+            limit: number;
+            /**
+             * @description 오늘 남은 횟수
+             * @example 3
+             */
+            remaining: number;
+            /** @description 한도가 초기화되는 시각 (다음 UTC 자정) */
+            resetAt: components["schemas"]["DateResponse"];
+        };
+        AiQuotaResponse: {
+            /** @description 문제 추천 */
+            recommend: components["schemas"]["AiQuotaItemResponse"];
+            /** @description 풀이 분석 */
+            analysis: components["schemas"]["AiQuotaItemResponse"];
+        };
+        ProblemSummaryResponse: {
+            /** @description 문제 id (ULID) */
+            id: string;
+            platform: components["schemas"]["Platform"];
+            /**
+             * @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호. 상세 조회 경로에 쓴다
+             * @example move-zeroes
+             */
+            externalId: string;
+            /** @example Move Zeroes */
+            title: string;
+            /** @description 원문 링크 */
+            url: string;
+            /** @description 온도 0~100 (높을수록 어렵다) */
+            temperature: number;
+            tags: components["schemas"]["TagResponse"][];
+        };
+        RecommendedProblemResponse: {
+            /** @description 추천 문제. 카탈로그에 있는 문제만 나간다. 상세 경로는 /problems/{platform}/{externalId} */
+            problem: components["schemas"]["ProblemSummaryResponse"];
+            /**
+             * @description 추천 이유
+             * @example 최근 해시 문제가 약해서 추천
+             */
+            reason: string;
+        };
+        RecommendationResponse: {
+            /** @description 추천 순서대로. 추천할 문제가 없으면 빈 배열 (이때는 한도를 쓰지 않는다) */
+            recommendations: components["schemas"]["RecommendedProblemResponse"][];
+        };
+        RecommendBody: {
+            /**
+             * @description 추천 개수
+             * @default 3
+             */
+            count: number;
+        };
+        AnalyzeSolutionBody: {
+            /**
+             * @description 분석할 내 풀이 기록 id (ULID)
+             * @example 01JEXAMPLE0000000000000000
+             */
+            recordId: string;
+        };
+        TagLevelResponse: {
+            /**
+             * @description 필터에 쓰는 값
+             * @example sliding-window
+             */
+            slug: string;
+            /**
+             * @description 화면 표시 이름
+             * @example 슬라이딩 윈도우
+             */
+            name: string;
+            /**
+             * @description 숙련도. 온도와 같은 눈금(0~100), 소수 첫째 자리까지. 푼 기록이 없는 태그는 온보딩 레벨
+             * @example 43.5
+             */
+            level: number;
+            /** @description 이 태그로 마지막 통과한 시각. 통과 기록이 없으면 null */
+            lastSolvedAt: components["schemas"]["DateResponse"] | null;
         };
     };
     responses: never;
@@ -1507,8 +1823,8 @@ export interface operations {
                 temperatureMax?: number;
                 /** @description 뺄 문제 id (ULID). 상세 화면에서 지금 문제를 빼고 추천할 때 */
                 exclude?: string;
-                /** @description 내 풀이 상태. solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
-                status?: "solved" | "failed" | "unsolved";
+                /** @description 내 풀이 상태. solved: 통과 기록이 있음, in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
+                status?: "solved" | "in_progress" | "failed" | "unsolved";
                 sort?: "temperature-asc" | "temperature-desc" | "title";
             };
             header?: never;
@@ -1550,6 +1866,61 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["ProblemDetailResponse"];
                     };
+                };
+            };
+            /** @description 없는 문제 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyProblemController_startAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "programmers" | "leetcode";
+                /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
+                externalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이미 진행 중인 풀이가 있음 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 새로 시작함 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 없는 문제 */
@@ -1684,6 +2055,182 @@ export interface operations {
             };
         };
     };
+    AttemptsController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 버림 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AttemptsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttemptDraftBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AttemptsController_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishAttemptBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["AttemptResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
     TagsController_list: {
         parameters: {
             query?: never;
@@ -1701,175 +2248,6 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["TagWithCountResponse"][];
                     };
-                };
-            };
-        };
-    };
-    MyRecordsController_listProblems: {
-        parameters: {
-            query?: {
-                /** @description 페이지 (1부터) */
-                page?: number;
-                /** @description 페이지 크기 */
-                size?: number;
-                /** @description solved: 통과한 문제, failed: 시도했지만 통과 못 한 문제. 생략하면 둘 다 */
-                status?: "solved" | "failed";
-                /** @description 최신이 먼저. firstSolvedAt 이면 못 푼 문제는 뒤로 */
-                sort?: "lastAttemptedAt" | "firstSolvedAt";
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
-                        data: components["schemas"]["MyProblemItemResponse"][];
-                    };
-                };
-            };
-            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 로그인 세션이 없거나 만료됨 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    MyRecordsController_stats: {
-        parameters: {
-            query?: {
-                /** @description daily 에 담을 기간 (주) */
-                heatmapWeeks?: number;
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponse"] & {
-                        data: components["schemas"]["MyStatsResponse"];
-                    };
-                };
-            };
-            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 로그인 세션이 없거나 만료됨 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    RankingsController_list: {
-        parameters: {
-            query?: {
-                /** @description 페이지 (1부터) */
-                page?: number;
-                /** @description 페이지 크기 */
-                size?: number;
-                /** @description all: 전체 점수, weekly: 최근 7일(KST, 오늘 포함) 점수 */
-                period?: components["schemas"]["RankingPeriod"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
-                        data: components["schemas"]["RankingItemResponse"][];
-                    };
-                };
-            };
-            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-        };
-    };
-    MyRankingController_me: {
-        parameters: {
-            query?: {
-                /** @description all: 전체 점수, weekly: 최근 7일(KST, 오늘 포함) 점수 */
-                period?: components["schemas"]["RankingPeriod"];
-            };
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["SuccessResponse"] & {
-                        data: components["schemas"]["MyRankingResponse"];
-                    };
-                };
-            };
-            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
-            400: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
-                };
-            };
-            /** @description 로그인 세션이 없거나 만료됨 */
-            401: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
         };
@@ -2015,6 +2393,96 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["PreferencesResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyRecordsController_listProblems: {
+        parameters: {
+            query?: {
+                /** @description 페이지 (1부터) */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+                /** @description solved: 통과한 문제, in_progress: 통과 없이 진행 중인 풀이가 있는 문제, failed: 실패 기록만 있는 문제. 생략하면 모두 */
+                status?: "solved" | "in_progress" | "failed";
+                /** @description 최신이 먼저. firstSolvedAt 이면 못 푼 문제는 뒤로 */
+                sort?: "lastAttemptedAt" | "firstSolvedAt";
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
+                        data: components["schemas"]["MyProblemItemResponse"][];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyRecordsController_stats: {
+        parameters: {
+            query?: {
+                /** @description daily 에 담을 기간 (주) */
+                heatmapWeeks?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["MyStatsResponse"];
                     };
                 };
             };
@@ -2598,6 +3066,270 @@ export interface operations {
             };
             /** @description 삭제된 글 (error.code: post_deleted) */
             409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    RankingsController_list: {
+        parameters: {
+            query?: {
+                /** @description 페이지 (1부터) */
+                page?: number;
+                /** @description 페이지 크기 */
+                size?: number;
+                /** @description all: 전체 점수, weekly: 최근 7일(KST, 오늘 포함) 점수 */
+                period?: components["schemas"]["RankingPeriod"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PaginatedSuccessResponse"] & {
+                        data: components["schemas"]["RankingItemResponse"][];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyRankingController_me: {
+        parameters: {
+            query?: {
+                /** @description all: 전체 점수, weekly: 최근 7일(KST, 오늘 포함) 점수 */
+                period?: components["schemas"]["RankingPeriod"];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["MyRankingResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AiFeaturesController_quota: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["AiQuotaResponse"];
+                    };
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AiFeaturesController_recommend: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["RecommendBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["RecommendationResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 오늘 한도 초과. error.code 는 AI_QUOTA_EXCEEDED, error.details 는 { feature, limit, remaining, resetAt(epoch ms) } */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AiFeaturesController_analyze: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AnalyzeSolutionBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["AnalysisResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 기록이거나 내 기록이 아님. error.code 는 attempt_not_found */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 오늘 한도 초과. error.code 는 AI_QUOTA_EXCEEDED, error.details 는 { feature, limit, remaining, resetAt(epoch ms) } */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    TagLevelsController_list: {
+        parameters: {
+            query?: {
+                /** @description 태그 slug (tags=dp&tags=greedy 또는 tags=dp,greedy). 없으면 모든 태그. 없는 slug 는 무시한다 */
+                tags?: string[];
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["TagLevelResponse"][];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
                 headers: {
                     [name: string]: unknown;
                 };

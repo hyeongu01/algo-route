@@ -10,14 +10,14 @@ import { TEMP_MIN, TEMP_STEP } from "@/lib/temperature";
 
 /**
  * 문제 상세 (공개 필드만).
- * - 200 → { apiId, problem, summary, constraints } (cacheLife "hours"). apiId는 API 문제 id(ULID) — `exclude` 등에 쓴다.
+ * - 200 → { apiId, problem } (cacheLife "hours"). summary·constraints 는 LLM 풀이 평가용이라 화면에 쓰지 않는다. apiId는 API 문제 id(ULID) — `exclude` 등에 쓴다.
  * - 404 → null (cacheLife "minutes": 새로 추가된 문제가 금방 보이도록)
  * - 그 외 실패(네트워크·5xx·API_ORIGIN 없음) → Error throw (캐시되지 않음). 가짜 404를 캐시하지 않기 위함.
  */
 export async function getProblemDetail(
   platform: ApiPlatform,
   externalId: string,
-): Promise<{ apiId: string; problem: Problem; summary: string | null; constraints: string | null } | null> {
+): Promise<{ apiId: string; problem: Problem } | null> {
   "use cache";
   cacheTag(`problem:${platform}:${externalId}`);
 
@@ -27,7 +27,7 @@ export async function getProblemDetail(
   if (data) {
     cacheLife("hours");
     const d = data.data;
-    return { apiId: d.id, problem: toProblem(d), summary: d.summary, constraints: d.constraints };
+    return { apiId: d.id, problem: toProblem(d) };
   }
   if (response.status === 404) {
     cacheLife("minutes");

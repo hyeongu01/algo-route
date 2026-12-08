@@ -10,7 +10,7 @@ export default function AnalysisView({ analysis, compact = false }: { analysis: 
   return (
     <div>
       <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-xs text-amber-700">
-        목업 분석입니다. 코드 텍스트를 규칙으로 훑은 추정 결과이며, 정답 여부는 판정하지 않습니다. 추후 AI 분석으로 교체됩니다.
+        자동 분석 · 코드 텍스트를 규칙으로 훑은 추정이에요. 정답 여부는 판정하지 않아요.
       </p>
       <div className={`grid gap-4 ${compact ? "" : "md:grid-cols-3"}`}>
         <div>

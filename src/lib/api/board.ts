@@ -43,7 +43,9 @@ async function toBoardError(error: unknown, response: Response | undefined): Pro
   const status = response?.status ?? 0;
   const e = (error && typeof error === "object" ? error : {}) as Partial<ApiErrorResponse>;
   if (status === 401) await refreshSession().catch(() => {});
-  return new BoardError(boardErrorMessage(status, e.error?.code, e.error?.details), status, e.error?.code);
+  const d = e.error?.details;
+  const details = Array.isArray(d) ? d.filter((x): x is string => typeof x === "string") : undefined;
+  return new BoardError(boardErrorMessage(status, e.error?.code, details), status, e.error?.code);
 }
 
 /** 네트워크 실패 등 fetch 자체가 던진 예외를 BoardError 로 바꾼다. */

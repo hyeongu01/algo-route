@@ -2,19 +2,16 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { PlatformBadge, Tag } from "@/components/ui";
-import { kstToday, mergeCatalog, useCatalog, useMyRecords, useMyStats } from "@/lib/api/my-records";
+import { kstToday, mergeCatalog, useCatalog, useMyRecords, useMyStats, useMyTagLevels } from "@/lib/api/my-records";
 import { useTagNames } from "@/lib/api/tags.client";
-import { FADE_SOLVES } from "@/lib/initial-temperature";
-import { useOnboarding, usePrior } from "@/lib/onboarding";
+import { useOnboarding } from "@/lib/onboarding";
 import { useSession } from "@/lib/auth/client";
 import { usePlatforms } from "@/lib/prefs";
 import { useRecords } from "@/lib/records";
 import { effective, MODES, recommendBy, type RecContext, type RecMode } from "@/lib/recommend";
-import { problemHref } from "@/lib/slug";
-import { EXPECTED_MIN } from "@/lib/solution";
-import { bandInfo, bandOf, formatTemp } from "@/lib/temperature";
-import Thermometer from "./Thermometer";
+import { bandInfo, formatTemp } from "@/lib/temperature";
+import AiRecommendSection from "./AiRecommendSection";
+import RecCard from "./RecCard";
 
 const BAR: Record<RecMode, string> = {
   review: "bg-sky-400",
@@ -37,10 +34,10 @@ export default function RecommendClient() {
   const catalog = useCatalog();
   const mine = useMyRecords();
   const myStats = useMyStats();
+  const tagLevels = useMyTagLevels();
   const local = useRecords();
   const platforms = usePlatforms();
   const onboarding = useOnboarding();
-  const { prior, weight } = usePrior();
   const tagName = useTagNames();
   // 오늘 날짜는 서버 렌더(프리렌더)에서는 알 수 없으므로 클라이언트에서만 채운다.
   const today = useSyncExternalStore(noopSubscribe, kstToday, () => "");
@@ -53,20 +50,33 @@ export default function RecommendClient() {
     () => (loggedIn ? mergeCatalog(catalog.problems, mine.problems) : effective(catalog.problems, local)),
     [loggedIn, catalog.problems, mine.problems, local],
   );
+  const levels = useMemo(
+    () => (loggedIn && tagLevels.status === "ready" && tagLevels.levels ? Object.fromEntries(tagLevels.levels.map((l) => [l.slug, l.level])) : undefined),
+    [loggedIn, tagLevels.status, tagLevels.levels],
+  );
+  const overall = loggedIn ? myStats.stats?.level.value : undefined;
+  const localOnboarding = onboarding?.temperature ?? null;
   const ctx = useMemo<RecContext>(
-    () => ({ today, tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(), tagName }),
-    [today, catalog.problems, tagName],
+    () => ({
+      today,
+      tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(),
+      tagName,
+      levels,
+      overall,
+      onboarding: loggedIn ? undefined : localOnboarding,
+    }),
+    [today, catalog.problems, tagName, levels, overall, loggedIn, localOnboarding],
   );
   // 방식별 추천 후보 (카드의 개수 표시와 선택 시 결과에 같이 씀)
   const byMode = useMemo(
-    () => Object.fromEntries(MODES.map((m) => [m.v, recommendBy(m.v, list, records, platforms, prior, ctx)])) as Record<RecMode, ReturnType<typeof recommendBy>>,
-    [list, records, platforms, prior, ctx],
+    () => Object.fromEntries(MODES.map((m) => [m.v, recommendBy(m.v, list, records, platforms, ctx)])) as Record<RecMode, ReturnType<typeof recommendBy>>,
+    [list, records, platforms, ctx],
   );
 
-  const loading = !today || session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading");
+  const loading = !today || session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading") || (loggedIn && tagLevels.status === "loading");
   const failed = catalog.status === "error" || (loggedIn && mine.status === "error");
   const stats = loggedIn ? myStats.stats : null;
-  const avg = stats?.temperature?.avg ?? null;
+  const level = stats?.level ?? null;
 
   const all = mode ? byMode[mode] : [];
   const shown = all.filter((r) => !passed[`${mode}:${r.problem.id}`]).slice(0, 3);
@@ -76,6 +86,15 @@ export default function RecommendClient() {
     const open = MODES.filter((m) => byMode[m.v].length > 0);
     if (open.length) setMode(open[Math.floor(Math.random() * open.length)].v);
   };
+
+  const onboardingPrompt = (
+    <p className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-800">
+      내 온도를 아직 정하지 않았어요.
+      <Link href="/onboarding" className="font-semibold underline">
+        문제 몇 개로 시작 온도 정하기 →
+      </Link>
+    </p>
+  );
 
   return (
     <div className="space-y-6">
@@ -90,9 +109,9 @@ export default function RecommendClient() {
               <>
                 <Pill>🔥 연속 {stats.streak}일</Pill>
                 <Pill>📅 이번 주 {stats.weeklySolved}문제</Pill>
-                {avg !== null && (
+                {level && (
                   <Pill>
-                    🌡️ 평균 {formatTemp(avg)} · {bandInfo(avg).name}
+                    🌡️ 숙련도 {formatTemp(level.value)} · {bandInfo(level.value).name}
                   </Pill>
                 )}
               </>
@@ -104,19 +123,23 @@ export default function RecommendClient() {
         </div>
       </section>
 
-      {onboarding ? (
-        weight > 0 && (
+      <AiRecommendSection />
+
+      {loggedIn ? (
+        level &&
+        (level.onboarding !== null ? (
           <p className="rounded-lg border border-orange-100 bg-orange-50 px-4 py-2 text-sm text-orange-800">
-            🌡️ 시작 온도 <b>{formatTemp(onboarding.temperature)}</b>를 추천에 반영 중이에요 · 영향력 {Math.round(weight * 100)}% (직접 {FADE_SOLVES}문제를 풀면 사라져요)
+            🌡️ 시작 온도 <b>{formatTemp(level.onboarding)}</b>를 추천에 반영 중이에요 · 영향력 {Math.round(level.onboardingWeight * 100)}% (문제를 풀수록 줄어요, 2문제면 절반)
           </p>
-        )
-      ) : (
-        <p className="flex flex-wrap items-center gap-2 rounded-lg border border-indigo-100 bg-indigo-50 px-4 py-2 text-sm text-indigo-800">
-          내 온도를 아직 정하지 않았어요.
-          <Link href="/onboarding" className="font-semibold underline">
-            문제 몇 개로 시작 온도 정하기 →
-          </Link>
+        ) : (
+          onboardingPrompt
+        ))
+      ) : onboarding ? (
+        <p className="rounded-lg border border-orange-100 bg-orange-50 px-4 py-2 text-sm text-orange-800">
+          🌡️ 시작 온도 <b>{formatTemp(onboarding.temperature)}</b>를 기준으로 추천해요 (로그인하면 풀이 기록이 반영된 숙련도로 추천해요)
         </p>
+      ) : (
+        onboardingPrompt
       )}
 
       {failed && (
@@ -181,54 +204,19 @@ export default function RecommendClient() {
           ) : (
             <div className="grid gap-4 md:grid-cols-3">
               {shown.map(({ problem: p, reason }, i) => (
-                <article
+                <RecCard
                   key={p.id}
-                  className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md"
-                >
-                  <div className={`h-1.5 ${BAR[cur.v]}`} />
-                  <div className="flex flex-1 flex-col p-5">
-                    <div className="mb-3 flex items-center gap-2">
-                      <span className={`rounded px-2 py-0.5 text-xs font-semibold ${cur.chip}`}>
-                        {cur.icon} {cur.label}
-                      </span>
-                      <PlatformBadge p={p.platform} />
-                      <span className="ml-auto text-xs text-gray-400">추천 {i + 1}</span>
-                    </div>
-
-                    <h3 className="text-lg font-semibold leading-snug">{p.title}</h3>
-
-                    <div className="mt-2 flex items-center gap-2 text-xs text-gray-500">
-                      <Thermometer t={p.temperature} size={16} />
-                      <span className="tabular-nums">{formatTemp(p.temperature)}</span>
-                      <span>{bandInfo(p.temperature).name}</span>
-                      <span className="text-gray-300">·</span>
-                      <span>⏱ 권장 {EXPECTED_MIN[bandOf(p.temperature)]}분</span>
-                    </div>
-
-                    <div className="mt-3 flex flex-wrap gap-1">
-                      {p.tags.map((t) => (
-                        <Tag key={t}>{tagName(t)}</Tag>
-                      ))}
-                    </div>
-
-                    <div className="mt-4 flex-1 rounded-lg bg-gray-50 p-3">
-                      <div className="text-[11px] font-semibold text-gray-400">왜 이 문제?</div>
-                      <p className="mt-0.5 text-sm text-gray-700">{reason}</p>
-                    </div>
-
-                    <div className="mt-4 flex gap-2">
-                      <Link href={problemHref(p.id)} className="flex-1 rounded-md bg-indigo-600 py-2 text-center text-sm font-medium text-white hover:bg-indigo-700">
-                        풀어보기 →
-                      </Link>
-                      <button
-                        onClick={() => setPassed((cur) => ({ ...cur, [`${mode}:${p.id}`]: true }))}
-                        className="rounded-md border border-gray-300 px-3 py-2 text-sm text-gray-600 hover:bg-gray-50"
-                      >
-                        패스
-                      </button>
-                    </div>
-                  </div>
-                </article>
+                  problem={p}
+                  reason={reason}
+                  bar={BAR[cur.v]}
+                  index={i}
+                  chip={
+                    <span className={`rounded px-2 py-0.5 text-xs font-semibold ${cur.chip}`}>
+                      {cur.icon} {cur.label}
+                    </span>
+                  }
+                  onPass={() => setPassed((c) => ({ ...c, [`${mode}:${p.id}`]: true }))}
+                />
               ))}
             </div>
           )}

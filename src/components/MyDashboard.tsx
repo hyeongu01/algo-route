@@ -4,9 +4,10 @@ import Link from "next/link";
 import { useMemo } from "react";
 import { Card, TempBadge, PlatformBadge, Stat } from "@/components/ui";
 import { DifficultyPie, MonthlyBar, TopicRadar } from "@/components/Charts";
+import TagLevelList from "@/components/TagLevelList";
 import MyPlatforms from "@/components/MyPlatforms";
 import TemperatureMeter from "@/components/TemperatureMeter";
-import { useMyStats, useRecentSolved, type MyStats } from "@/lib/api/my-records";
+import { useMyStats, useMyTagLevels, useRecentSolved, type MyStats } from "@/lib/api/my-records";
 import { useSession } from "@/lib/auth/client";
 import { TEMP_BANDS, tempColor } from "@/lib/temperature";
 
@@ -78,6 +79,7 @@ function Dashboard({ name, picture }: { name: string; picture: string | null }) 
 
 function Content({ name, picture, s }: { name: string; picture: string | null; s: MyStats }) {
   const recent = useRecentSolved(6);
+  const tagLevels = useMyTagLevels();
   const heat = useMemo(() => buildHeatmap(s.today, s.daily), [s.today, s.daily]);
 
   const radar = s.topics.filter((t) => t.solved > 0).map((t) => ({ tag: t.tag.name, solved: t.solved }));
@@ -153,6 +155,22 @@ function Content({ name, picture, s }: { name: string; picture: string | null; s
           <DifficultyPie data={pie} />
         </Card>
       </div>
+
+      <Card title="태그별 숙련도">
+        <p className="mb-3 text-xs text-gray-500">최근 풀이일수록 크게 반영돼요. 오래 안 풀면 시작 온도 쪽으로 내려가요.</p>
+        {tagLevels.status === "loading" ? (
+          <p className="text-sm text-gray-500">불러오는 중…</p>
+        ) : tagLevels.status === "ready" && tagLevels.levels ? (
+          <TagLevelList levels={tagLevels.levels} today={s.today} />
+        ) : (
+          <div className="flex items-center gap-3 text-sm text-gray-500">
+            숙련도를 불러오지 못했어요
+            <button onClick={tagLevels.reload} className="rounded-md border border-gray-300 bg-white px-3 py-1 text-gray-700 hover:bg-gray-50">
+              다시 시도
+            </button>
+          </div>
+        )}
+      </Card>
 
       <div className="grid gap-4 md:grid-cols-2">
         <Card title="주제별 풀이 수">

@@ -1,8 +1,7 @@
 "use client";
 
-import { useMemo, useSyncExternalStore } from "react";
-import { priorWeight, type Prior, type ProbeAnswer } from "./initial-temperature";
-import { useRecords } from "./records";
+import { useSyncExternalStore } from "react";
+import type { ProbeAnswer } from "./initial-temperature";
 
 /** 온보딩 결과 */
 export interface Onboarding {
@@ -78,19 +77,4 @@ export const saveOnboarding = onboardingStore.set;
 /** 로컬 계정 데이터(초기 온도) 삭제 — 세션 종료는 `signOut()`. 풀이 기록과 화면 설정은 이 브라우저에 남긴다. */
 export function logout() {
   onboardingStore.clear();
-}
-
-/**
- * 추천에 쓰는 초기 온도. 온보딩 전이면 null.
- * 풀이 수는 이 앱에서 푼(성공 기록한) 문제 수 — 가입 이후 쌓은 풀이만 센다.
- */
-export function usePrior(): { prior: Prior | null; weight: number } {
-  const onboarding = useOnboarding();
-  const records = useRecords();
-  const solves = useMemo(() => Object.values(records).filter((r) => r.status === "solved").length, [records]);
-  const temperature = onboarding?.temperature ?? null;
-  return useMemo(
-    () => (temperature === null ? { prior: null, weight: 0 } : { prior: { temperature, solves }, weight: priorWeight(solves) }),
-    [temperature, solves],
-  );
 }

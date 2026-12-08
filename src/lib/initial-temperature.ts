@@ -1,26 +1,5 @@
-/** 온보딩으로 정한 초기 온도와, 풀이가 쌓이면서 그 영향력이 사라지는 규칙 (순수 함수만 — 서버/클라이언트 공용) */
+/** 온보딩 답변으로 시작 온도 추정 (순수 함수만 — 서버/클라이언트 공용) */
 import { TEMP_STEP, type Temperature } from "./temperature";
-
-export interface Prior {
-  /** 온보딩에서 추정한 초기 온도 (0~100°) */
-  temperature: number;
-  /** 이 서비스에서 푼 문제 수 */
-  solves: number;
-}
-
-/** 이만큼 풀면 초기 온도의 영향력이 0이 된다. */
-export const FADE_SOLVES = 20;
-
-/** 초기 온도의 영향력: 0문제 100% → 선형 감소 → FADE_SOLVES문제 0% */
-export const priorWeight = (solves: number) => Math.min(1, Math.max(0, 1 - solves / FADE_SOLVES));
-
-/** 실제 풀이 평균(measured)에 초기 온도를 영향력만큼 섞는다. 둘 다 없으면 fallback. */
-export function blendTemperature(measured: number | null, prior: Prior | null, fallback = 30): number {
-  if (!prior) return measured ?? fallback;
-  if (measured === null) return prior.temperature;
-  const w = priorWeight(prior.solves);
-  return w * prior.temperature + (1 - w) * measured;
-}
 
 export interface ProbeAnswer {
   problemId: string;

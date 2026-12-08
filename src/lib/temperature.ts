@@ -25,6 +25,9 @@ export interface TempBandInfo {
   chip: string;
 }
 
+/** 구간별 랭킹 점수. 서버 랭킹 점수 규칙과 같으며 안내 문구 전용이다 (계산은 서버가 한다). */
+export const BAND_POINTS: Record<TempBand, number> = { 1: 1, 2: 2, 3: 3, 4: 5, 5: 6 };
+
 export const TEMP_BANDS: TempBandInfo[] = [
   { band: 1, name: "차가움", min: 0, max: 19, chip: "bg-sky-100 text-sky-800" },
   { band: 2, name: "미지근", min: 20, max: 39, chip: "bg-teal-100 text-teal-800" },

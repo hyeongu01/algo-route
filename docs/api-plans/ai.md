@@ -3,7 +3,7 @@
 - plan: ai
 - integration-branch: feat/ai
 - schemas: api.schema.d.ts @ 2026-12-08 (로컬 백엔드 develop, `/api/v1/ai/*` 추가), cms.schema.d.ts @ 2026-12-08 (`ErrorDetail.details` 타입 확장)
-- status: draft
+- status: merged
 
 ## 목표
 로그인 사용자가 저장한 풀이(시도)마다 "🤖 AI 분석 받기"를 눌러 서버의 AI 분석(요약·시간복잡도·개선 제안)을 받고, `/recommend` 에서 "AI 추천"을 받을 수 있다. 두 기능 모두 하루 한도가 있어 남은 횟수와 초기화 시각을 보여주고, 한도를 넘으면 안내한다. 지금의 규칙 기반 분석·6가지 추천 방식은 비로그인·무료 경로로 그대로 남는다. 더 이상 쓰지 않는 목업(`src/lib/analysis.ts`, `src/data/*`)을 지운다.

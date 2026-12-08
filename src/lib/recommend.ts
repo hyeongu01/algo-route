@@ -19,8 +19,8 @@ export const MODES: { v: RecMode; label: string; icon: string; short: string; ho
     v: "weak",
     label: "약점 보강",
     icon: "🩹",
-    short: "풀이 수가 적은 주제",
-    how: "푼 적은 있지만 풀이 수가 적은 주제 순으로, 그 주제의 안 푼 문제를 고릅니다.",
+    short: "숙련도·풀이 수가 낮은 주제",
+    how: "푼 적 있는 주제 중 숙련도(로그인 시) 또는 풀이 수가 낮은 주제부터, 그 주제의 안 푼 문제를 고릅니다.",
     empty: "보강할 주제가 없어요.",
     chip: "bg-rose-100 text-rose-700",
   },
@@ -69,6 +69,8 @@ export interface RecContext {
   today: string;
   tags: string[];
   tagName: (slug: string) => string;
+  /** 태그별 숙련도(0~100). 로그인 + 숙련도 로드 성공 시에만 채워진다. */
+  levels?: Record<string, number>;
 }
 
 const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -126,21 +128,39 @@ export function recommendBy(mode: RecMode, list: Problem[], records: Record<stri
     stats
       .filter((t) => t.solved > 0 && t.idle !== null)
       .sort((a, b) => b.idle! - a.idle! || a.solved - b.solved)
-      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${ctx.tagName(t.tag)} 마지막 풀이가 ${t.idle}일 전 · 같은 패턴 복습`));
+      .forEach((t) => {
+        const lv = ctx.levels?.[t.tag];
+        const target = ctx.levels ? (lv ?? t.avgTemperature ?? overall) : (t.avgTemperature ?? overall);
+        const extra = ctx.levels && lv !== undefined ? ` · 숙련도 ${formatTemp(lv)}` : "";
+        add(nearest(pool, t.tag, target, used), `${ctx.tagName(t.tag)} 마지막 풀이가 ${t.idle}일 전 · 같은 패턴 복습${extra}`);
+      });
   }
 
   if (mode === "weak") {
-    stats
-      .filter((t) => t.solved > 0)
-      .sort((a, b) => a.solved - b.solved || (b.idle ?? 0) - (a.idle ?? 0))
-      .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${ctx.tagName(t.tag)} 풀이 ${t.solved}개로 적은 편`));
+    const levels = ctx.levels;
+    const weakList = stats.filter((t) => t.solved > 0);
+    if (levels) {
+      weakList
+        .sort((a, b) => (levels[a.tag] ?? 100) - (levels[b.tag] ?? 100) || a.solved - b.solved)
+        .forEach((t) => {
+          const lv = levels[t.tag];
+          add(
+            nearest(pool, t.tag, lv ?? t.avgTemperature ?? overall, used),
+            lv !== undefined ? `${ctx.tagName(t.tag)} 숙련도 ${formatTemp(lv)} · 풀이 ${t.solved}개` : `${ctx.tagName(t.tag)} 풀이 ${t.solved}개로 적은 편`,
+          );
+        });
+    } else {
+      weakList
+        .sort((a, b) => a.solved - b.solved || (b.idle ?? 0) - (a.idle ?? 0))
+        .forEach((t) => add(nearest(pool, t.tag, t.avgTemperature ?? overall, used), `${ctx.tagName(t.tag)} 풀이 ${t.solved}개로 적은 편`));
+    }
   }
 
   if (mode === "new") {
     const target = clampTemp(overall - TEMP_STEP);
     stats
       .filter((t) => t.solved === 0)
-      .forEach((t) => add(nearest(pool, t.tag, target, used), `아직 풀어보지 않은 주제: ${ctx.tagName(t.tag)}`));
+      .forEach((t) => add(nearest(pool, t.tag, ctx.levels?.[t.tag] !== undefined ? clampTemp(ctx.levels[t.tag] - TEMP_STEP) : target, used), `아직 풀어보지 않은 주제: ${ctx.tagName(t.tag)}`));
   }
 
   if (mode === "retry") {

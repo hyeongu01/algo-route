@@ -14,6 +14,8 @@ export interface SolveRecord {
   at: string; // ISO, 시도의 식별자
   analysis: Analysis | null;
   blocker?: string;
+  /** 서버에 저장된 시도의 id (ULID). 로컬 기록은 없음 */
+  id?: string;
 }
 
 const KEY = "algo-route:records:v2"; // problemId -> 시도 목록

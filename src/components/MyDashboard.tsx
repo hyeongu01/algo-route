@@ -132,6 +132,7 @@ function Content({ name, picture, s }: { name: string; picture: string | null; s
         <Stat label="점수" value={s.score} sub="온도 0~19° · 20~39° · 40~59° · 60~79° · 80°+ = 1·2·3·5·6점" />
         <Stat label="현재 연속" value={`${s.streak}일`} sub="오늘(또는 어제)까지" />
         <Stat label="활동 일수" value={s.activeDays} />
+        {s.inProgress > 0 && <Stat label="시도중" value={s.inProgress} />}
       </div>
 
       <Card title="활동 (최근 26주)">

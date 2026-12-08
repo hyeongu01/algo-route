@@ -101,3 +101,71 @@ export function saveRecord(r: SolveRecord) {
   }
   window.dispatchEvent(new Event(EVT));
 }
+
+// ── 진행 중 시도(초안) ───────────────────────────────────────────────
+// 로그인: 서버의 진행 중 풀이(currentAttempt), 비로그인: 이 브라우저(localStorage)에 문제당 하나.
+
+/** 진행 중인 시도 1건. 로그인·비로그인 공용 (서버 응답 변환은 api/attempts.ts 의 toDraft). */
+export interface Draft {
+  /** 서버의 진행 중 풀이 id. 로컬 초안은 null */
+  id: string | null;
+  /** 아직 고르지 않았으면 null */
+  lang: Lang | null;
+  code: string;
+  memo: string;
+  /** 지금까지 걸린 시간 (초) */
+  seconds: number;
+  /** 시작한 시각 (ISO) */
+  startedAt: string;
+  /** 마지막으로 저장한 시각 (ISO) */
+  savedAt: string;
+}
+
+const DRAFT_KEY = "algo-route:draft:v1"; // problemId -> Draft
+const EMPTY_DRAFTS: Record<string, Draft> = {};
+
+let draftRaw: string | null = null;
+let draftCache: Record<string, Draft> = EMPTY_DRAFTS;
+
+function readDrafts(): Record<string, Draft> {
+  try {
+    const raw = localStorage.getItem(DRAFT_KEY) ?? "";
+    if (raw !== draftRaw) {
+      draftRaw = raw;
+      draftCache = raw ? JSON.parse(raw) : EMPTY_DRAFTS;
+    }
+  } catch {
+    // 저장소 접근 불가/손상된 JSON: 마지막 정상 캐시를 유지
+  }
+  return draftCache;
+}
+
+function writeDrafts(drafts: Record<string, Draft>) {
+  try {
+    localStorage.setItem(DRAFT_KEY, JSON.stringify(drafts));
+  } catch {
+    return;
+  }
+  window.dispatchEvent(new Event(EVT));
+}
+
+/** 이 브라우저의 문제별 진행 중 시도 (problemId → Draft) */
+export function useLocalDrafts(): Record<string, Draft> {
+  return useSyncExternalStore(subscribe, readDrafts, () => EMPTY_DRAFTS);
+}
+
+export function getLocalDraft(problemId: string): Draft | null {
+  return readDrafts()[problemId] ?? null;
+}
+
+export function setLocalDraft(problemId: string, d: Draft) {
+  writeDrafts({ ...readDrafts(), [problemId]: d });
+}
+
+export function removeLocalDraft(problemId: string) {
+  const drafts = readDrafts();
+  if (!(problemId in drafts)) return;
+  const next = { ...drafts };
+  delete next[problemId];
+  writeDrafts(next);
+}

@@ -50,9 +50,9 @@
 ## 작업 목록
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 상태 타입, 진행 중 시도 API·로컬 스토어, 목록 상태 | 1 | - | - | feat/attempt-draft-t0-foundation | todo |
-| T1 | 풀이 화면: 시작·자동 저장·이어서 풀기·완료·버리기 | 2 | T0 | - | feat/attempt-draft-t1-workspace | todo |
-| T2 | 내 풀이·마이페이지·풀이 내역에 시도중 표시 | 2 | T0 | - | feat/attempt-draft-t2-my | todo |
+| T0 | 기반: 상태 타입, 진행 중 시도 API·로컬 스토어, 목록 상태 | 1 | - | - | feat/attempt-draft-t0-foundation | done |
+| T1 | 풀이 화면: 시작·자동 저장·이어서 풀기·완료·버리기 | 2 | T0 | - | feat/attempt-draft-t1-workspace | done |
+| T2 | 내 풀이·마이페이지·풀이 내역에 시도중 표시 | 2 | T0 | - | feat/attempt-draft-t2-my | done |
 
 ### T0 — 기반: 상태 타입, 진행 중 시도 API·로컬 스토어, 목록 상태
 - owns: `src/lib/api/api.schema.d.ts`, `src/lib/api/cms.schema.d.ts` (재생성본, 오케스트레이터가 커밋), `src/lib/types.ts`, `src/lib/api/problems.ts`, `src/lib/api/my-records.ts`, `src/lib/api/attempts.ts`, `src/lib/records.ts`, `src/components/ProblemExplorer.tsx`

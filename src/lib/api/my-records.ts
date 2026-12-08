@@ -6,11 +6,11 @@
 import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { api } from "./client";
 import { apiErrorMessage, fetchProblemPage, toProblem, type PaginationResponse } from "./problems";
-import { toSolveRecord } from "./attempts";
+import { toDraft, toSolveRecord } from "./attempts";
 import { toDate } from "./types";
 import type { components, operations } from "./api.schema";
 import { refreshSession, useSession } from "@/lib/auth/client";
-import type { SolveRecord } from "@/lib/records";
+import type { Draft, SolveRecord } from "@/lib/records";
 import type { Problem } from "@/lib/types";
 
 type Schemas = components["schemas"];
@@ -34,15 +34,33 @@ export function kstToday(): string {
   return kstDay(Date.now());
 }
 
-/** 내 기록 항목 → 화면용 Problem + 대표 기록. firstDate/lastDate 는 KST 날짜. */
-export function toMyProblem(item: MyProblemItem): { problem: Problem; record: SolveRecord } {
+export interface MyProblem {
+  problem: Problem;
+  /** 대표 기록. 진행 중 시도만 있으면(완료 기록 없음) undefined */
+  record: SolveRecord | undefined;
+  /** 진행 중 시도 (없으면 null) */
+  current: Draft | null;
+}
+
+/**
+ * 내 기록 항목 → 화면용 Problem + 대표 기록 + 진행 중 시도. firstDate/lastDate 는 KST 날짜.
+ * 진행 중 시도만 있으면 상태는 in_progress, 날짜는 그 시도를 마지막으로 저장한 날.
+ */
+export function toMyProblem(item: MyProblemItem): MyProblem {
   const r = item.record;
+  const current = r.currentAttempt ? toDraft(r.currentAttempt) : null;
+  const first = r.firstSolvedAt ?? r.firstAttemptedAt;
+  if (!r.lastAttempt || !first) {
+    const day = r.currentAttempt ? kstDay(r.currentAttempt.updatedAt.utc) : "";
+    const problem: Problem = { ...toProblem(item), status: "in_progress", firstDate: day, lastDate: day };
+    return { problem, record: undefined, current };
+  }
   const problem: Problem = {
     ...toProblem(item),
-    firstDate: kstDay((r.firstSolvedAt ?? r.firstAttemptedAt).utc),
+    firstDate: kstDay(first.utc),
     lastDate: kstDay(r.lastAttempt.createdAt.utc),
   };
-  return { problem, record: toSolveRecord(r.lastAttempt, problem) };
+  return { problem, record: toSolveRecord(r.lastAttempt, problem), current };
 }
 
 /** 카탈로그의 같은 id 를 내 기록 쪽 Problem 으로 바꾼다 (카탈로그의 날짜는 UTC 라 쓰지 않는다). */
@@ -56,7 +74,7 @@ export function mergeCatalog(catalog: Problem[], mine: Problem[]): Problem[] {
 /** 내 기록 한 페이지. 실패 시 Error throw (401 이면 세션을 다시 읽는다). */
 export async function fetchMyProblems(
   query: MyProblemsQuery,
-): Promise<{ items: { problem: Problem; record: SolveRecord }[]; pagination: PaginationResponse }> {
+): Promise<{ items: MyProblem[]; pagination: PaginationResponse }> {
   const { data, error, response } = await api.GET("/api/v1/users/me/problems", { params: { query } });
   if (!data) {
     if (response?.status === 401) await refreshSession();
@@ -205,38 +223,49 @@ function useUserId(): { loading: boolean; userId: string | null } {
   };
 }
 
+const EMPTY_CURRENTS: Record<string, Draft> = {};
+
 interface MyRecordsData {
   problems: Problem[];
   records: Record<string, SolveRecord>;
+  currents: Record<string, Draft>;
 }
 
 export interface MyRecords {
   status: "loading" | "anonymous" | "ready" | "error";
-  /** 최근 시도순 (서버 순서 그대로) */
+  /** 최근 시도순 (서버 순서 그대로). 진행 중 시도만 있는 문제(in_progress)도 포함 */
   problems: Problem[];
-  /** problemId → 대표 기록 */
+  /** problemId → 대표 기록 (완료 기록이 있는 문제만) */
   records: Record<string, SolveRecord>;
+  /** problemId → 진행 중 시도 */
+  currents: Record<string, Draft>;
   reload(): void;
 }
 
 const loadAllMine = async (): Promise<MyRecordsData> => {
   const items = await fetchAll((page) => fetchMyProblems({ size: PAGE_SIZE, page }));
-  return {
-    problems: items.map((i) => i.problem),
-    records: Object.fromEntries(items.map((i) => [i.problem.id, i.record])),
-  };
+  const records: Record<string, SolveRecord> = {};
+  const currents: Record<string, Draft> = {};
+  for (const i of items) {
+    if (i.record) records[i.problem.id] = i.record;
+    if (i.current) currents[i.problem.id] = i.current;
+  }
+  return { problems: items.map((i) => i.problem), records, currents };
 };
 
 /** 로그인 사용자의 내 풀이 전체. 비로그인이면 요청하지 않는다. */
 export function useMyRecords(): MyRecords {
   const { loading, userId } = useUserId();
   const v = useSlot(userId ? `records|${userId}` : null, loadAllMine);
-  if (loading) return { status: "loading", problems: EMPTY_PROBLEMS, records: EMPTY_RECORDS, reload: v.reload };
-  if (!userId) return { status: "anonymous", problems: EMPTY_PROBLEMS, records: EMPTY_RECORDS, reload: v.reload };
+  if (loading)
+    return { status: "loading", problems: EMPTY_PROBLEMS, records: EMPTY_RECORDS, currents: EMPTY_CURRENTS, reload: v.reload };
+  if (!userId)
+    return { status: "anonymous", problems: EMPTY_PROBLEMS, records: EMPTY_RECORDS, currents: EMPTY_CURRENTS, reload: v.reload };
   return {
     status: v.status,
     problems: v.data?.problems ?? EMPTY_PROBLEMS,
     records: v.data?.records ?? EMPTY_RECORDS,
+    currents: v.data?.currents ?? EMPTY_CURRENTS,
     reload: v.reload,
   };
 }

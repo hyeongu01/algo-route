@@ -36,6 +36,8 @@ export function toSolveRecord(a: AttemptResponse, problem: Problem): SolveRecord
         ? analyze(a.code, a.seconds, problem.temperature, problem.tags, a.language)
         : null,
     blocker: a.blocker ?? undefined,
+    id: a.id,
+    aiAnalysis: a.aiAnalysis ?? null,
   };
 }
 
@@ -124,7 +126,8 @@ function load(key: string, problemId: string): Promise<void> {
   return p;
 }
 
-async function post(problemId: string, r: SolveRecord): Promise<void> {
+/** 시도를 저장하고 서버가 만든 시도를 돌려준다. */
+async function post(problemId: string, r: SolveRecord): Promise<AttemptResponse> {
   const ids = splitProblemId(problemId);
   if (!ids) throw new Error("알 수 없는 문제예요");
   let res;
@@ -138,7 +141,7 @@ async function post(problemId: string, r: SolveRecord): Promise<void> {
     throw new Error("저장하지 못했어요. 네트워크 상태를 확인해주세요.");
   }
   const { data, error, response } = res;
-  if (data) return;
+  if (data) return data.data;
   if (response.status === 401) {
     await refreshSession();
     throw new Error(RELOGIN);
@@ -190,8 +193,11 @@ export interface ProblemAttempts {
   editable: boolean;
   /** 내 체감 온도 투표 (비로그인·미투표면 null) */
   myVote: TemperatureVoteValue | null;
-  /** 실패하면 사용자에게 보여줄 메시지를 담은 Error를 throw한다. */
-  save(r: SolveRecord): Promise<void>;
+  /**
+   * 실패하면 사용자에게 보여줄 메시지를 담은 Error를 throw한다.
+   * 저장된 기록을 돌려준다: 로그인이면 서버 시도(`id` 포함), 비로그인이면 넘긴 `r` 그대로.
+   */
+  save(r: SolveRecord): Promise<SolveRecord>;
   /** 체감 온도 투표. 비로그인이면 Error를 throw한다. */
   vote(v: TemperatureVoteValue): Promise<void>;
 }
@@ -220,19 +226,20 @@ export function useProblemAttempts(problem: Problem): ProblemAttempts {
 
   const status = session.status;
   const save = useCallback(
-    async (r: SolveRecord) => {
+    async (r: SolveRecord): Promise<SolveRecord> => {
       if (status === "loading") throw new Error("로그인 상태를 확인하는 중이에요. 잠시 후 다시 시도해주세요.");
       if (!key) {
         saveRecord(r);
-        return;
+        return r;
       }
-      await post(problem.id, r);
+      const created = await post(problem.id, r);
       // 저장 전에 시작된 조회는 새 기록을 모르므로 끝나길 기다린 뒤 다시 읽는다.
       await inflight.get(key);
       await load(key, problem.id);
       invalidateMyRecords();
+      return toSolveRecord(created, problem);
     },
-    [status, key, problem.id],
+    [status, key, problem],
   );
 
   const vote = useCallback(

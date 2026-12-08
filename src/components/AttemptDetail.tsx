@@ -1,3 +1,4 @@
+import AiAnalysisPanel from "@/components/AiAnalysisPanel";
 import AnalysisView from "@/components/AnalysisView";
 import Markdown from "@/components/Markdown";
 import type { SolveRecord } from "@/lib/records";
@@ -41,6 +42,7 @@ export default function AttemptDetail({ record: r, compact = false }: { record?:
             {r ? "분석 없이 기록된 풀이예요." : "이 앱에서 풀이한 기록이 아니라 메모·풀이·분석이 없어요. 다시 풀면 저장됩니다."}
           </p>
         )}
+        {r && <AiAnalysisPanel record={r} compact={compact} />}
       </section>
     </div>
   );

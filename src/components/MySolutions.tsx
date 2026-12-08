@@ -86,7 +86,8 @@ function LocalList() {
         const record = records[id];
         if (!problem) return null;
         const draft = drafts[id];
-        const status: string = record?.status ?? (problem.status === "unsolved" && draft ? "in_progress" : problem.status);
+        // 품 > 시도중 > 못 품 (문제 목록과 같은 규칙: 이미 푼 문제는 다시 풀고 있어도 품)
+        const status: string = draft && record?.status !== "solved" && problem.status !== "solved" ? "in_progress" : (record?.status ?? problem.status);
         const stamp = record?.at ?? (status === "in_progress" ? draft?.savedAt : undefined);
         const date = stamp?.slice(0, 10) ?? problem.lastDate;
         return { problem, record, draft: status === "in_progress" ? draft : undefined, status, date, sort: stamp ?? problem.lastDate };

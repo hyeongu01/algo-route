@@ -36,6 +36,14 @@ function ago(t: number, now: number): string {
   return `${Math.floor(sec / 86400)}일 전`;
 }
 
+/** 저장 시각 표시 (초 단위까지) */
+function agoSec(t: number, now: number): string {
+  const sec = Math.max(0, Math.floor((now - t) / 1000));
+  if (sec < 5) return "방금";
+  if (sec < 60) return `${sec}초 전`;
+  return ago(t, now);
+}
+
 const errMsg = (e: unknown, fallback: string) => (e instanceof Error ? e.message : fallback);
 
 const BLOCKERS = ["문제 이해", "접근법이 안 떠오름", "구현", "시간 초과/효율", "엣지 케이스"];
@@ -263,6 +271,13 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     [],
   );
 
+  // 풀이 중에는 '자동 저장됨 · N초 전' 표시를 1초마다 갱신한다
+  useEffect(() => {
+    if (phase !== "solving") return;
+    const t = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(t);
+  }, [phase]);
+
   // 저장하지 않은 입력이 있을 때(디바운스 대기 중·저장 실패) 새로고침/이탈 시 경고
   const unsaved = phase === "solving" && dirty;
   useEffect(() => {
@@ -408,8 +423,17 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     setBlocker(null);
     // 막힌 지점을 고르기 전에 떠나도 이어서 풀 수 있게 지금까지를 저장해 둔다.
     // 끝내기는 막힌 지점을 고른 뒤 한 번만 한다 (끝낸 시도는 고칠 수 없음).
-    void flush();
-    stopped.current = true;
+    // 저장 중인 요청이 있으면 그 뒤에 지금 입력값으로 한 번 더 저장한다 (flush 는 멈춘 뒤 다시 저장하지 않음).
+    if (!stopped.current) {
+      const pending = inflightSave.current;
+      const { memo: m, code, lang: l } = latest.current;
+      stopped.current = true;
+      clearDebounce();
+      saveAgain.current = false;
+      void Promise.resolve(pending)
+        .then(() => current.save({ lang: l, code, memo: m, seconds: total }))
+        .catch((e: unknown) => console.error("[workspace] save before give-up failed", e));
+    }
     setPhase("gaveup");
   };
   const togglePause = () => {
@@ -452,13 +476,41 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
             ) : (
               !result.trim() && <span className="text-xs text-gray-400">풀이를 입력하면 &lsquo;다 풀었어요&rsquo;가 켜져요</span>
             )}
-            {autoSave === "saving" && <span className="text-xs text-gray-400">저장 중…</span>}
-            {autoSave === "saved" && <span className="text-xs text-gray-400">저장됨 · {ago(savedAt, now)}</span>}
-            {autoSave === "failed" && (
-              <button onClick={() => void flush()} className="text-xs text-rose-600 underline hover:text-rose-700">
-                저장 실패 · 다시 시도
+            <div className="flex items-center gap-2">
+              <span className="flex items-center gap-1.5 text-xs text-gray-500" aria-live="polite">
+                {autoSave === "saving" && (
+                  <>
+                    <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-amber-400" />
+                    저장 중…
+                  </>
+                )}
+                {autoSave === "saved" &&
+                  (dirty ? (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-amber-400" />
+                      수정됨 · 마지막 저장 {agoSec(savedAt, now)}
+                    </>
+                  ) : (
+                    <>
+                      <span className="h-1.5 w-1.5 rounded-full bg-emerald-500" />
+                      자동 저장됨 · {agoSec(savedAt, now)}
+                    </>
+                  ))}
+                {autoSave === "failed" && (
+                  <button onClick={() => void flush()} className="flex items-center gap-1.5 text-rose-600 underline hover:text-rose-700">
+                    <span className="h-1.5 w-1.5 rounded-full bg-rose-500" />
+                    저장 실패 · 다시 시도
+                  </button>
+                )}
+              </span>
+              <button
+                onClick={() => void flush()}
+                disabled={saving || autoSave === "saving" || autoSave === "gone"}
+                className="rounded-md border border-gray-300 bg-white px-3 py-1.5 text-sm text-gray-600 hover:bg-gray-50 disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                임시저장
               </button>
-            )}
+            </div>
             {confirmQuit ? (
               <span className="flex items-center gap-2 text-sm text-gray-600">
                 포기하고 &lsquo;못 푼 문제&rsquo;로 기록할까요?
@@ -547,7 +599,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                   disabled={saving || current.status === "loading"}
                   className="rounded-md bg-indigo-600 px-4 py-2 text-sm font-medium text-white hover:bg-indigo-700 disabled:cursor-not-allowed disabled:bg-gray-300"
                 >
-                  {saving ? "시작하는 중…" : "풀이 시작"}
+                  {saving ? "시작하는 중…" : "문제 풀기"}
                 </button>
               ))}
           </div>
@@ -577,7 +629,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
       {phase === "idle" && (
         <Card>
           <p className="text-sm text-gray-500">
-            문제 링크에서 문제를 확인한 뒤 <b>풀이 시작</b>을 누르면 타이머가 켜지고, 화면이 메모장과 풀이장만 크게 보이는 집중 모드로 바뀝니다.
+            문제 링크에서 문제를 확인한 뒤 <b>문제 풀기</b>을 누르면 타이머가 켜지고, 화면이 메모장과 풀이장만 크게 보이는 집중 모드로 바뀝니다.
             권장 풀이 시간은 이 온도 기준 약 {analyze("", 0, problem.temperature, []).expectedMin}분입니다.
           </p>
         </Card>

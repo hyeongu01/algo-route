@@ -14,7 +14,7 @@ export default function Nav() {
   const path = usePathname();
   return (
     <header className="relative z-40 border-b border-gray-200 bg-white">
-      <div className="flex w-full items-center gap-6 px-4 py-3 md:px-8">
+      <div className="mx-auto flex max-w-5xl items-center gap-6 px-4 py-3">
         <Link href="/" className="text-lg font-bold text-indigo-600">
           algo-route
         </Link>

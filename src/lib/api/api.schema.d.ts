@@ -164,6 +164,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/problems/{platform}/{externalId}/attempts/current": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 시작 (진행 중 풀이)
+         * @description 진행 중 풀이를 만든다. 이미 있으면 그걸 그대로 200 으로 준다 (새로 만들면 201).
+         *     문제당 하나이고, 언어는 설정의 기본 언어로 시작한다.
+         *     저장은 PATCH /attempts/{id}, 끝내기는 POST /attempts/{id}/finish, 버리기는 DELETE /attempts/{id}.
+         *     진행 중 풀이는 목록·상세의 my.status(in_progress)와 상세의 my.currentAttempt 에 나온다.
+         */
+        post: operations["MyProblemController_startAttempt"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/problems/{platform}/{externalId}/attempts": {
         parameters: {
             query?: never;
@@ -174,8 +197,9 @@ export interface paths {
         get?: never;
         put?: never;
         /**
-         * 풀이 기록 저장
-         * @description 저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
+         * 풀이 기록 저장 (바로 완료)
+         * @description 진행 중 풀이 없이 완료 기록을 바로 남긴다. 진행 중 풀이가 있어도 건드리지 않는다.
+         *     저장하면 목록·상세의 my(status, attemptCount, lastAttemptedAt, attempts)에 바로 반영된다.
          */
         post: operations["MyProblemController_createAttempt"];
         delete?: never;
@@ -199,6 +223,52 @@ export interface paths {
          */
         put: operations["MyProblemController_voteTemperature"];
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/attempts/{id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /**
+         * 진행 중 풀이 버리기 ("처음부터")
+         * @description 진행 중인 풀이만 버릴 수 있다 (끝난 풀이는 409).
+         */
+        delete: operations["AttemptsController_discard"];
+        options?: never;
+        head?: never;
+        /**
+         * 진행 중 풀이 저장
+         * @description 보낸 필드만 바꾼다. 진행 중인 풀이만 바꿀 수 있다 (끝난 풀이는 409).
+         */
+        patch: operations["AttemptsController_update"];
+        trace?: never;
+    };
+    "/api/v1/attempts/{id}/finish": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * 풀이 끝내기
+         * @description 진행 중 풀이를 같은 id 의 완료 기록으로 바꾼다 (진행 중 풀이는 사라진다).
+         *     완료 기록 저장(POST /problems/{…}/attempts)과 같이 처리한다: 기록 시각은 끝낸 시각이고,
+         *     통과면 태그별 숙련도·통계·랭킹에 반영된다. 응답의 id 는 AI 분석 recordId 로 쓴다.
+         */
+        post: operations["AttemptsController_finish"];
         delete?: never;
         options?: never;
         head?: never;
@@ -813,13 +883,13 @@ export interface components {
         TemperatureVoteValue: "easier" | "fit" | "harder";
         MyProblemStatusResponse: {
             /**
-             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @description 우선순위 solved > in_progress > failed > unsolved. solved: 통과 기록이 있음(다시 풀고 있어도), in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음
              * @enum {string}
              */
-            status: "solved" | "failed" | "unsolved";
-            /** @description 풀이 기록 수 */
+            status: "solved" | "in_progress" | "failed" | "unsolved";
+            /** @description 완료한 풀이 기록 수 (진행 중 풀이는 세지 않는다) */
             attemptCount: number;
-            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            /** @description 마지막 완료 기록 시각. 완료 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
             myVote: components["schemas"]["TemperatureVoteValue"] | null;
@@ -881,20 +951,36 @@ export interface components {
             /** @description AI 분석 결과. 분석하지 않았으면 null */
             aiAnalysis: components["schemas"]["AnalysisResponse"] | null;
         };
+        CurrentAttemptResponse: {
+            /** @description 진행 중 풀이 id. PATCH·DELETE /attempts/{id}, POST /attempts/{id}/finish 에 쓴다. 끝내면 완료 기록은 새 id 를 받는다 */
+            id: string;
+            /** @description 아직 고르지 않았으면 null */
+            language: components["schemas"]["Language"] | null;
+            code: string;
+            memo: string;
+            /** @description 지금까지 걸린 시간 (초) */
+            seconds: number;
+            /** @description 시작한 시각 */
+            createdAt: components["schemas"]["DateResponse"];
+            /** @description 마지막으로 저장한 시각 */
+            updatedAt: components["schemas"]["DateResponse"];
+        };
         MyProblemRecordResponse: {
             /**
-             * @description solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음
+             * @description 우선순위 solved > in_progress > failed > unsolved. solved: 통과 기록이 있음(다시 풀고 있어도), in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음
              * @enum {string}
              */
-            status: "solved" | "failed" | "unsolved";
-            /** @description 풀이 기록 수 */
+            status: "solved" | "in_progress" | "failed" | "unsolved";
+            /** @description 완료한 풀이 기록 수 (진행 중 풀이는 세지 않는다) */
             attemptCount: number;
-            /** @description 마지막 풀이 시각. 기록이 없으면 null */
+            /** @description 마지막 완료 기록 시각. 완료 기록이 없으면 null */
             lastAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 내 체감 온도 투표. 투표하지 않았으면 null */
             myVote: components["schemas"]["TemperatureVoteValue"] | null;
-            /** @description 풀이 기록, 최신순 */
+            /** @description 완료한 풀이 기록, 최신순 (진행 중 풀이는 currentAttempt) */
             attempts: components["schemas"]["AttemptResponse"][];
+            /** @description 진행 중인 풀이. 없으면 null */
+            currentAttempt: components["schemas"]["CurrentAttemptResponse"] | null;
         };
         ProblemDetailResponse: {
             /** @description 문제 id (ULID) */
@@ -914,13 +1000,6 @@ export interface components {
             tags: components["schemas"]["TagResponse"][];
             /** @description 내 풀이 상태와 기록. 로그인하지 않았으면 null */
             my: components["schemas"]["MyProblemRecordResponse"] | null;
-            /** @description 문제 요약 (원문 아님) */
-            summary: string | null;
-            /**
-             * @description 입력 제한
-             * @example 1 ≤ n ≤ 10^4
-             */
-            constraints: string | null;
         };
         CreateAttemptBody: {
             /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
@@ -944,6 +1023,31 @@ export interface components {
         TemperatureVoteBody: {
             /** @description easier: 덜 뜨거웠다, fit: 적당했다, harder: 더 뜨거웠다 */
             vote: components["schemas"]["TemperatureVoteValue"];
+        };
+        UpdateAttemptDraftBody: {
+            language?: components["schemas"]["Language"];
+            /** @description 작성 중인 코드 (빈 문자열 가능) */
+            code?: string;
+            /** @description 메모 */
+            memo?: string;
+            /** @description 지금까지 걸린 시간 (초, 최대 하루) */
+            seconds?: number;
+        };
+        FinishAttemptBody: {
+            /** @description 플랫폼 채점 결과 (사용자가 고른 값) */
+            result: components["schemas"]["AttemptResult"];
+            language: components["schemas"]["Language"];
+            /** @description 제출한 코드 */
+            code: string;
+            /**
+             * @description 메모. 보내지 않으면 빈 문자열
+             * @default
+             */
+            memo: string;
+            /** @description 풀이에 걸린 시간 (초, 최대 하루) */
+            seconds?: number | null;
+            /** @description 실패했을 때 막힌 지점 (예: "시간 초과"). 빈 문자열이면 null */
+            blocker?: string | null;
         };
         TagWithCountResponse: {
             /**
@@ -1013,14 +1117,16 @@ export interface components {
             defaultLanguage?: components["schemas"]["Language"] | null;
         };
         MyProblemRecordSummaryResponse: {
-            /** @description 첫 시도 시각 */
-            firstAttemptedAt: components["schemas"]["DateResponse"];
+            /** @description 첫 완료 기록 시각. 진행 중 풀이만 있으면 null */
+            firstAttemptedAt: components["schemas"]["DateResponse"] | null;
             /** @description 첫 통과 시각. 이 날짜(KST)가 "푼 날"이다. 통과가 없으면 null */
             firstSolvedAt: components["schemas"]["DateResponse"] | null;
             /** @description 마지막 통과 시각. 통과가 없으면 null */
             lastSolvedAt: components["schemas"]["DateResponse"] | null;
-            /** @description 대표 기록: 통과한 시도 중 최신, 없으면 최신 시도 */
-            lastAttempt: components["schemas"]["AttemptResponse"];
+            /** @description 대표 기록: 통과한 시도 중 최신, 없으면 최신 시도. 진행 중 풀이만 있으면 null */
+            lastAttempt: components["schemas"]["AttemptResponse"] | null;
+            /** @description 진행 중인 풀이. 없으면 null */
+            currentAttempt: components["schemas"]["CurrentAttemptResponse"] | null;
         };
         MyProblemItemResponse: {
             /** @description 문제 id (ULID) */
@@ -1115,8 +1221,10 @@ export interface components {
             today: string;
             /** @description 푼 문제 수 (통과 시도가 있는 문제, 문제 기준) */
             solved: number;
-            /** @description 시도한 문제 수 (통과·실패 모두) */
+            /** @description 시도한 문제 수 (완료 기록이 있는 문제, 통과·실패 모두) */
             attempted: number;
+            /** @description 시도중인 문제 수 (통과 없이 진행 중인 풀이가 있는 문제) */
+            inProgress: number;
             /** @description 서비스 전체 문제 수 */
             totalProblems: number;
             /** @description 전체 숙련도. 태그별 숙련도(/users/me/tag-levels)와 같은 식을 모든 통과 기록에 쓴 값 */
@@ -1135,7 +1243,7 @@ export interface components {
             temperature: components["schemas"]["MyTemperatureResponse"] | null;
             /** @description 모든 태그, 이름순 */
             topics: components["schemas"]["TopicStatResponse"][];
-            /** @description 첫 통과 월별 문제 수, 오래된 달부터. 0인 달은 없음 */
+            /** @description 최근 6개월(이번 달 포함, KST) 첫 통과 문제 수. 항상 6개, 오래된 달부터. 푼 문제가 없는 달은 0 */
             monthly: components["schemas"]["MonthlyCountResponse"][];
             /** @description 최근 heatmapWeeks 주의 날짜별 처음 푼 문제 수, 날짜순. 0인 날은 없음 */
             daily: components["schemas"]["DailyCountResponse"][];
@@ -1715,8 +1823,8 @@ export interface operations {
                 temperatureMax?: number;
                 /** @description 뺄 문제 id (ULID). 상세 화면에서 지금 문제를 빼고 추천할 때 */
                 exclude?: string;
-                /** @description 내 풀이 상태. solved: 통과 기록이 있음, failed: 기록은 있지만 통과 없음, unsolved: 기록 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
-                status?: "solved" | "failed" | "unsolved";
+                /** @description 내 풀이 상태. solved: 통과 기록이 있음, in_progress: 통과 없이 진행 중인 풀이가 있음, failed: 실패 기록만 있음, unsolved: 기록·진행 중 풀이 없음. 로그인하지 않으면 모든 문제가 unsolved 다 */
+                status?: "solved" | "in_progress" | "failed" | "unsolved";
                 sort?: "temperature-asc" | "temperature-desc" | "title";
             };
             header?: never;
@@ -1758,6 +1866,61 @@ export interface operations {
                     "application/json": components["schemas"]["SuccessResponse"] & {
                         data: components["schemas"]["ProblemDetailResponse"];
                     };
+                };
+            };
+            /** @description 없는 문제 */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    MyProblemController_startAttempt: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                platform: "programmers" | "leetcode";
+                /** @description 플랫폼의 문제 식별자. leetcode: slug, programmers: 문제 번호 */
+                externalId: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 이미 진행 중인 풀이가 있음 */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 새로 시작함 */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
                 };
             };
             /** @description 없는 문제 */
@@ -1883,6 +2046,182 @@ export interface operations {
             };
             /** @description 없는 문제 */
             404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AttemptsController_discard: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description 버림 */
+            204: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content?: never;
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AttemptsController_update: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateAttemptDraftBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["CurrentAttemptResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+        };
+    };
+    AttemptsController_finish: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                /** @description 진행 중 풀이 id */
+                id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FinishAttemptBody"];
+            };
+        };
+        responses: {
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SuccessResponse"] & {
+                        data: components["schemas"]["AttemptResponse"];
+                    };
+                };
+            };
+            /** @description 형식이 틀림 (error.details 에 항목별 메시지) */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 로그인 세션이 없거나 만료됨 */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 없는 풀이거나 내 풀이가 아님 (error.code: attempt_not_found) */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ErrorResponse"];
+                };
+            };
+            /** @description 이미 끝난 풀이 (error.code: attempt_finished) */
+            409: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -2084,8 +2423,8 @@ export interface operations {
                 page?: number;
                 /** @description 페이지 크기 */
                 size?: number;
-                /** @description solved: 통과한 문제, failed: 시도했지만 통과 못 한 문제. 생략하면 둘 다 */
-                status?: "solved" | "failed";
+                /** @description solved: 통과한 문제, in_progress: 통과 없이 진행 중인 풀이가 있는 문제, failed: 실패 기록만 있는 문제. 생략하면 모두 */
+                status?: "solved" | "in_progress" | "failed";
                 /** @description 최신이 먼저. firstSolvedAt 이면 못 푼 문제는 뒤로 */
                 sort?: "lastAttemptedAt" | "firstSolvedAt";
             };

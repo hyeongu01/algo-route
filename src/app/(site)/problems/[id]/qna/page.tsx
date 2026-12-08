@@ -17,7 +17,7 @@ async function QnaContent({ params }: Pick<PageProps<"/problems/[id]/qna">, "par
   const { problem } = detail;
 
   return (
-    <div className="space-y-4">
+    <div className="mx-auto max-w-5xl space-y-4">
       <Link href={problemHref(problem.id)} className="text-sm text-gray-500 hover:text-indigo-600">
         ← {problem.title}
       </Link>

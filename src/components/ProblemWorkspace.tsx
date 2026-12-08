@@ -4,13 +4,12 @@ import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import AiAnalysisPanel from "@/components/AiAnalysisPanel";
 import AnalysisView from "@/components/AnalysisView";
-import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
+import { Card, PlatformBadge, TempBadge } from "@/components/ui";
 import MemoEditor from "@/components/MemoEditor";
 import { EDITOR_SIZES, useDefaultLang, useEditorSize } from "@/lib/prefs";
 import { useProblemAttempts, type SolveRecord } from "@/lib/api/attempts";
 import type { TemperatureVoteValue } from "@/lib/api/problems";
 import { useSession } from "@/lib/auth/client";
-import { useTagNames } from "@/lib/api/tags.client";
 import { problemHref } from "@/lib/slug";
 import { analyze, fmtTime, LANGS, type Analysis, type Lang } from "@/lib/solution";
 import type { Problem } from "@/lib/types";
@@ -95,7 +94,9 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [failedSaved, setFailedSaved] = useState(false);
   /** 포기 시점에 저장을 미뤘는지 (= 저장 후 수정 불가: 로그인 상태) */
   const [deferFailed, setDeferFailed] = useState(false);
-  const { save, editable, myVote, vote: saveVote } = useProblemAttempts(problem);
+  const { attempts, save, editable, myVote, vote: saveVote } = useProblemAttempts(problem);
+  /** 이번 완료가 이 문제의 첫 통과인지. 체감 온도는 처음 풀었을 때만 묻는다. */
+  const [firstSolve, setFirstSolve] = useState(false);
   const session = useSession();
   const authed = session.status === "authenticated";
   // 낙관적 표시: 클릭한 값을 먼저 보여주고, 실패하면 되돌린다 (null = 서버 값 사용)
@@ -113,7 +114,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
       },
     );
   };
-  const tagName = useTagNames();
   const failedAt = useRef("");
   const startedAt = useRef(0);
   const base = useRef(0);
@@ -170,10 +170,12 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const finish = async () => {
     if (saving) return;
     const total = base.current + (paused ? 0 : since(startedAt.current));
+    const solvedBefore = attempts.some((r) => r.status === "solved");
     const a = analyze(result, total, problem.temperature, problem.tags, lang);
     const saved = await persist({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
     if (!saved) return;
     setSavedRecord(saved);
+    setFirstSolve(!solvedBefore);
     setSeconds(total);
     setAnalysis(a);
     setPhase("done");
@@ -274,11 +276,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
             <TempBadge t={problem.temperature} />
           </div>
           <h1 className="text-2xl font-bold">{problem.title}</h1>
-          <div className="flex flex-wrap gap-1">
-            {problem.tags.map((t) => (
-              <Tag key={t}>{tagName(t)}</Tag>
-            ))}
-          </div>
         </div>
 
         <div className="flex flex-col items-end gap-2">
@@ -327,27 +324,29 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
           <AnalysisView analysis={analysis} />
           {savedRecord && <AiAnalysisPanel record={savedRecord} />}
 
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
-            이 문제, 체감 온도는 어땠나요? (<TempBadge t={problem.temperature} /> 기준)
-            {authed ? (
-              <>
-                {VOTES.map((o) => (
-                  <button
-                    key={o.v}
-                    onClick={() => castVote(o.v)}
-                    
-                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
-                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
-              </>
-            ) : (
-              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
-            )}
-          </div>
+          {firstSolve && (
+            <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
+              이 문제, 체감 온도는 어땠나요? (<TempBadge t={problem.temperature} /> 기준)
+              {authed ? (
+                <>
+                  {VOTES.map((o) => (
+                    <button
+                      key={o.v}
+                      onClick={() => castVote(o.v)}
+                      
+                      className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
+                    >
+                      {o.label}
+                    </button>
+                  ))}
+                  {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
+                  {voteError && <span className="text-xs text-red-500">{voteError}</span>}
+                </>
+              ) : (
+                <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
+              )}
+            </div>
+          )}
         </Card>
       )}
       {phase === "gaveup" && (
@@ -413,7 +412,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                       <Link href={problemHref(r.id)} className="font-medium hover:text-indigo-600 hover:underline">
                         {r.title}
                       </Link>
-                      <span className="text-xs text-gray-400">{r.tags.filter((t) => problem.tags.includes(t)).join(", ")}</span>
                     </li>
                   ))}
                 </ul>
@@ -421,27 +419,6 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
                 <p className="text-sm text-gray-400">비슷한 키워드의 덜 뜨거운 문제가 아직 없어요.</p>
               )}
             </div>
-          </div>
-          <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
-            이 문제, 체감 온도는 어떤 것 같나요? (<TempBadge t={problem.temperature} /> 기준)
-            {authed ? (
-              <>
-                {VOTES.map((o) => (
-                  <button
-                    key={o.v}
-                    onClick={() => castVote(o.v)}
-                    disabled={!failedSaved}
-                    className={`rounded px-3 py-1 text-xs disabled:opacity-50 ${vote === o.v ? "bg-orange-500 text-white" : "bg-gray-100 text-gray-600 hover:bg-gray-200"}`}
-                  >
-                    {o.label}
-                  </button>
-                ))}
-                {vote && !voteError && <span className="text-xs text-emerald-600">의견을 남겼어요</span>}
-                {voteError && <span className="text-xs text-red-500">{voteError}</span>}
-              </>
-            ) : (
-              <span className="text-xs text-gray-400">로그인하면 체감 온도를 남길 수 있어요</span>
-            )}
           </div>
         </Card>
       )}

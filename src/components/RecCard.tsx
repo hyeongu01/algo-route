@@ -1,8 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { PlatformBadge, Tag } from "@/components/ui";
-import { useTagNames } from "@/lib/api/tags.client";
+import { PlatformBadge } from "@/components/ui";
 import { problemHref } from "@/lib/slug";
 import { EXPECTED_MIN } from "@/lib/solution";
 import { bandInfo, bandOf, formatTemp } from "@/lib/temperature";
@@ -25,7 +24,6 @@ export default function RecCard({
   index?: number;
   onPass?: () => void;
 }) {
-  const tagName = useTagNames();
   return (
     <article className="flex flex-col overflow-hidden rounded-xl border border-gray-200 bg-white shadow-sm transition hover:-translate-y-0.5 hover:shadow-md">
       <div className={`h-1.5 ${bar}`} />
@@ -44,12 +42,6 @@ export default function RecCard({
           <span>{bandInfo(p.temperature).name}</span>
           <span className="text-gray-300">·</span>
           <span>⏱ 권장 {EXPECTED_MIN[bandOf(p.temperature)]}분</span>
-        </div>
-
-        <div className="mt-3 flex flex-wrap gap-1">
-          {p.tags.map((t) => (
-            <Tag key={t}>{tagName(t)}</Tag>
-          ))}
         </div>
 
         <div className="mt-4 flex-1 rounded-lg bg-gray-50 p-3">

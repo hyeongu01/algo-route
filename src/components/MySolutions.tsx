@@ -3,9 +3,8 @@
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import AttemptDetail from "@/components/AttemptDetail";
-import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
+import { Card, PlatformBadge, TempBadge } from "@/components/ui";
 import { useCatalog, useMyRecords } from "@/lib/api/my-records";
-import { useTagNames } from "@/lib/api/tags.client";
 import { useSession } from "@/lib/auth/client";
 import { useRecords, type SolveRecord } from "@/lib/records";
 import { problemHref } from "@/lib/slug";
@@ -88,7 +87,6 @@ function LocalList() {
 }
 
 function List({ items }: { items: Item[] }) {
-  const tagName = useTagNames();
   const [tab, setTab] = useState<Tab>("solved");
 
   const count = (t: Tab) => items.filter((i) => i.status === t).length;
@@ -135,11 +133,6 @@ function List({ items }: { items: Item[] }) {
                     <Link href={problemHref(p.id)} className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm text-white hover:bg-indigo-700">
                       다시 풀기
                     </Link>
-                    <span className="flex flex-wrap gap-1">
-                      {p.tags.map((t) => (
-                        <Tag key={t}>{tagName(t)}</Tag>
-                      ))}
-                    </span>
                   </div>
 
                   <AttemptDetail record={r} />

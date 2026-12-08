@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { PlatformBadge, Tag } from "@/components/ui";
+import { PlatformBadge } from "@/components/ui";
 import { estimateTemperature, type ProbeAnswer } from "@/lib/initial-temperature";
 import { submitOnboarding } from "@/lib/user-settings";
 import { bandInfo, formatTemp, type Temperature } from "@/lib/temperature";
@@ -100,11 +100,6 @@ export default function OnboardingClient({ probes }: { probes: Probe[] }) {
       <article key={probe.id} className="rise space-y-3 rounded-xl border border-gray-200 bg-white p-6 shadow-sm">
         <PlatformBadge p={probe.platform} />
         <h2 className="text-xl font-semibold leading-snug">{probe.title}</h2>
-        <div className="flex flex-wrap gap-1">
-          {probe.tags.map((t) => (
-            <Tag key={t}>{t}</Tag>
-          ))}
-        </div>
         <a href={probe.url} target="_blank" rel="noreferrer" className="inline-block text-sm text-indigo-600 underline">
           문제 보기 ↗
         </a>

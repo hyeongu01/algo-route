@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
+import AiAnalysisPanel from "@/components/AiAnalysisPanel";
 import AnalysisView from "@/components/AnalysisView";
 import { Card, PlatformBadge, TempBadge, Tag } from "@/components/ui";
 import MemoEditor from "@/components/MemoEditor";
@@ -82,6 +83,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
   const [memo, setMemo] = useState("");
   const [result, setResult] = useState("");
   const [analysis, setAnalysis] = useState<Analysis | null>(null);
+  const [savedRecord, setSavedRecord] = useState<SolveRecord | null>(null);
   const defaultLang = useDefaultLang();
   const [chosenLang, setLang] = useState<Lang | null>(null);
   const lang = chosenLang ?? defaultLang;
@@ -153,15 +155,14 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     setPhase("solving");
   };
   /** 저장. 실패하면 메시지를 보여주고 false (입력값은 그대로 둔다). */
-  const persist = async (r: SolveRecord): Promise<boolean> => {
+  const persist = async (r: SolveRecord): Promise<SolveRecord | null> => {
     setSaving(true);
     setSaveError(null);
     try {
-      await save(r);
-      return true;
+      return await save(r);
     } catch (e) {
       setSaveError(e instanceof Error ? e.message : "저장하지 못했어요");
-      return false;
+      return null;
     } finally {
       setSaving(false);
     }
@@ -170,15 +171,16 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
     if (saving) return;
     const total = base.current + (paused ? 0 : since(startedAt.current));
     const a = analyze(result, total, problem.temperature, problem.tags, lang);
-    const ok = await persist({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
-    if (!ok) return;
+    const saved = await persist({ problemId: problem.id, status: "solved", lang, memo, code: result, seconds: total, at: new Date().toISOString(), analysis: a });
+    if (!saved) return;
+    setSavedRecord(saved);
     setSeconds(total);
     setAnalysis(a);
     setPhase("done");
   };
   // 로컬 저장은 포기한 시도를 같은 at으로 갱신해서(막힌 지점 추가) 내역이 중복되지 않게 한다.
   const persistFailed = async (total: number, b?: string) => {
-    const ok = await persist({ problemId: problem.id, status: "failed", lang, memo, code: result, seconds: total, at: failedAt.current, analysis: null, blocker: b });
+    const ok = (await persist({ problemId: problem.id, status: "failed", lang, memo, code: result, seconds: total, at: failedAt.current, analysis: null, blocker: b })) !== null;
     if (ok) setFailedSaved(true);
     return ok;
   };
@@ -323,6 +325,7 @@ export default function ProblemWorkspace({ problem, related }: { problem: Proble
       {phase === "done" && analysis && (
         <Card title="풀이 분석">
           <AnalysisView analysis={analysis} />
+          {savedRecord && <AiAnalysisPanel record={savedRecord} />}
 
           <div className="mt-5 flex flex-wrap items-center gap-2 border-t border-gray-100 pt-4 text-sm text-gray-500">
             이 문제, 체감 온도는 어땠나요? (<TempBadge t={problem.temperature} /> 기준)

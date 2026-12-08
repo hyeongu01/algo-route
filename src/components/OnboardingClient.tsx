@@ -4,7 +4,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { PlatformBadge, Tag } from "@/components/ui";
-import { estimateTemperature, FADE_SOLVES, type ProbeAnswer } from "@/lib/initial-temperature";
+import { estimateTemperature, type ProbeAnswer } from "@/lib/initial-temperature";
 import { submitOnboarding } from "@/lib/user-settings";
 import { bandInfo, formatTemp, type Temperature } from "@/lib/temperature";
 import type { Platform } from "@/lib/types";
@@ -55,7 +55,7 @@ export default function OnboardingClient({ probes }: { probes: Probe[] }) {
           <div className="mt-1 text-lg font-semibold">{info.name}</div>
         </div>
         <p className="text-sm text-gray-500">
-          처음에는 이 온도에 맞춰 추천해드려요. 문제를 풀수록 실제 풀이 기록이 더 많이 반영되고, {FADE_SOLVES}문제를 풀면 이 설정은 더 이상 영향을 주지 않아요.
+          처음에는 이 온도에 맞춰 추천해드려요. 문제를 풀수록 시작 온도의 비중이 줄고(2문제면 절반), 최근 풀이일수록 크게 반영돼요.
         </p>
         <div className="flex gap-2">
           <button

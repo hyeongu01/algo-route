@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useMemo, useState, useSyncExternalStore } from "react";
-import { kstToday, mergeCatalog, useCatalog, useMyRecords, useMyStats } from "@/lib/api/my-records";
+import { kstToday, mergeCatalog, useCatalog, useMyRecords, useMyStats, useMyTagLevels } from "@/lib/api/my-records";
 import { useTagNames } from "@/lib/api/tags.client";
 import { FADE_SOLVES } from "@/lib/initial-temperature";
 import { useOnboarding, usePrior } from "@/lib/onboarding";
@@ -35,6 +35,7 @@ export default function RecommendClient() {
   const catalog = useCatalog();
   const mine = useMyRecords();
   const myStats = useMyStats();
+  const tagLevels = useMyTagLevels();
   const local = useRecords();
   const platforms = usePlatforms();
   const onboarding = useOnboarding();
@@ -51,9 +52,13 @@ export default function RecommendClient() {
     () => (loggedIn ? mergeCatalog(catalog.problems, mine.problems) : effective(catalog.problems, local)),
     [loggedIn, catalog.problems, mine.problems, local],
   );
+  const levels = useMemo(
+    () => (loggedIn && tagLevels.status === "ready" && tagLevels.levels ? Object.fromEntries(tagLevels.levels.map((l) => [l.slug, l.level])) : undefined),
+    [loggedIn, tagLevels.status, tagLevels.levels],
+  );
   const ctx = useMemo<RecContext>(
-    () => ({ today, tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(), tagName }),
-    [today, catalog.problems, tagName],
+    () => ({ today, tags: [...new Set(catalog.problems.flatMap((p) => p.tags))].sort(), tagName, levels }),
+    [today, catalog.problems, tagName, levels],
   );
   // 방식별 추천 후보 (카드의 개수 표시와 선택 시 결과에 같이 씀)
   const byMode = useMemo(
@@ -61,7 +66,7 @@ export default function RecommendClient() {
     [list, records, platforms, prior, ctx],
   );
 
-  const loading = !today || session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading");
+  const loading = !today || session.status === "loading" || catalog.status === "loading" || (loggedIn && mine.status === "loading") || (loggedIn && tagLevels.status === "loading");
   const failed = catalog.status === "error" || (loggedIn && mine.status === "error");
   const stats = loggedIn ? myStats.stats : null;
   const avg = stats?.temperature?.avg ?? null;

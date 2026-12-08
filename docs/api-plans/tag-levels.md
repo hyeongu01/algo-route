@@ -35,9 +35,9 @@
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
 | T0 | 기반: 스키마, `useMyTagLevels` | 1 | - | - | feat/tag-levels-t0-foundation | done |
-| T1 | 추천에 숙련도 반영 | 2 | T0 | - | feat/tag-levels-t1-recommend | todo |
-| T2 | 마이페이지 태그별 숙련도 카드 | 2 | T0 | - | feat/tag-levels-t2-dashboard | todo |
-| T3 | 시작 온도 규칙을 서버 숙련도로 통일 | 3 | T1 | BR-1 | feat/tag-levels-t3-overall-level | todo |
+| T1 | 추천에 숙련도 반영 | 2 | T0 | - | feat/tag-levels-t1-recommend | done |
+| T2 | 마이페이지 태그별 숙련도 카드 | 2 | T0 | - | feat/tag-levels-t2-dashboard | done |
+| T3 | 시작 온도 규칙을 서버 숙련도로 통일 | 3 | T1 | BR-1 | feat/tag-levels-t3-overall-level | done |
 
 ### T0 — 기반: 스키마, `useMyTagLevels`
 - owns: `src/lib/api/api.schema.d.ts` (재생성본, 오케스트레이터가 feat/tag-levels 에 커밋해 둠 — 워커는 grep 확인만), `src/lib/api/my-records.ts`

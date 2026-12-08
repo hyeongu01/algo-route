@@ -1,4 +1,3 @@
-import { blendTemperature, type Prior } from "./initial-temperature";
 import { TEMP_STEP, clampTemp, formatTemp } from "./temperature";
 import type { SolveRecord } from "./records";
 import type { Platform, Problem, Recommendation } from "./types";
@@ -71,6 +70,10 @@ export interface RecContext {
   tagName: (slug: string) => string;
   /** 태그별 숙련도(0~100). 로그인 + 숙련도 로드 성공 시에만 채워진다. */
   levels?: Record<string, number>;
+  /** 로그인: 서버 전체 숙련도 (stats.level.value) */
+  overall?: number;
+  /** 비로그인: 이 브라우저의 온보딩 시작 온도 */
+  onboarding?: number | null;
 }
 
 const dayMs = (d: string) => Date.parse(`${d}T00:00:00Z`);
@@ -107,14 +110,15 @@ function nearest(pool: Problem[], tag: string, target: number, used: Set<string>
 }
 
 /** platforms: 추천 대상 플랫폼. 풀이 통계(복습/약점 판단)는 전체 기록을 쓰고, 추천되는 문제만 거른다. */
-export function recommendBy(mode: RecMode, list: Problem[], records: Record<string, SolveRecord>, platforms: Platform[], prior: Prior | null, ctx: RecContext): Recommendation[] {
+export function recommendBy(mode: RecMode, list: Problem[], records: Record<string, SolveRecord>, platforms: Platform[], ctx: RecContext): Recommendation[] {
   const ok = (p: Problem) => platforms.includes(p.platform);
   const pool = list.filter((p) => p.status === "unsolved" && ok(p));
   const age = ageFrom(ctx.today);
   const stats = topics(list, ctx);
   const solvedList = list.filter((p) => p.status === "solved");
-  // 온보딩 초기 온도는 풀이가 쌓일수록 영향력이 줄어 사라진다 (initial-temperature.ts)
-  const overall = blendTemperature(solvedList.length ? solvedList.reduce((a, p) => a + p.temperature, 0) / solvedList.length : null, prior);
+  // 로그인: 서버 숙련도. 비로그인: 풀이 평균 → 온보딩 온도 → 30 중 처음 있는 값
+  const solvedAvg = solvedList.length ? solvedList.reduce((a, p) => a + p.temperature, 0) / solvedList.length : null;
+  const overall = ctx.overall ?? solvedAvg ?? ctx.onboarding ?? 30;
   const used = new Set<string>();
   const out: Recommendation[] = [];
   const add = (problem: Problem | undefined, reason: string) => {
@@ -184,7 +188,7 @@ export function recommendBy(mode: RecMode, list: Problem[], records: Record<stri
       : solvedList.length
         ? [...solvedList].sort((a, b) => b.lastDate.localeCompare(a.lastDate)).slice(0, 5).reduce((a, p) => a + p.temperature, 0) / Math.min(5, solvedList.length)
         : null;
-    const base = blendTemperature(measured, prior);
+    const base = ctx.overall ?? measured ?? ctx.onboarding ?? 30;
     let step = 0;
     let why = "기록이 적어 최근 풀던 온도를 유지해요";
     if (recent.length >= 3) {

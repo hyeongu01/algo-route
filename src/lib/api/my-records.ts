@@ -3,10 +3,11 @@
 // 내 풀이 기록·통계·문제 카탈로그 스토어 (로그인 사용자의 서버 데이터).
 // 모듈 수준 스토어(useSyncExternalStore)로 여러 화면이 한 번의 조회 결과를 공유한다.
 // 키에 userId를 넣어 계정이 바뀌어도 섞이지 않게 한다. 저장·투표 후 invalidateMyRecords()로 버린다.
-import { useCallback, useEffect, useRef, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useMemo, useRef, useSyncExternalStore } from "react";
 import { api } from "./client";
 import { apiErrorMessage, fetchProblemPage, toProblem, type PaginationResponse } from "./problems";
 import { toSolveRecord } from "./attempts";
+import { toDate } from "./types";
 import type { components, operations } from "./api.schema";
 import { refreshSession, useSession } from "@/lib/auth/client";
 import type { SolveRecord } from "@/lib/records";
@@ -75,6 +76,26 @@ async function fetchMyStats(): Promise<MyStats> {
   return data.data;
 }
 
+export interface TagLevel {
+  slug: string;
+  name: string;
+  level: number;
+  lastSolvedAt: Date | null;
+}
+
+function toTagLevel(r: Schemas["TagLevelResponse"]): TagLevel {
+  return { slug: r.slug, name: r.name, level: r.level, lastSolvedAt: r.lastSolvedAt ? toDate(r.lastSolvedAt) : null };
+}
+
+async function fetchMyTagLevels(): Promise<TagLevel[]> {
+  const { data, error, response } = await api.GET("/api/v1/users/me/tag-levels");
+  if (!data) {
+    if (response?.status === 401) await refreshSession();
+    throw new Error(apiErrorMessage(error, response, "GET /api/v1/users/me/tag-levels"));
+  }
+  return data.data.map(toTagLevel);
+}
+
 /** 첫 페이지부터 totalPages 까지 이어 받는다 (최대 20페이지). */
 async function fetchAll<T>(page: (n: number) => Promise<{ items: T[]; pagination: PaginationResponse }>): Promise<T[]> {
   const all: T[] = [];
@@ -136,7 +157,7 @@ function load(key: string, loader: () => Promise<unknown>): Promise<void> {
   return p;
 }
 
-/** 모든 내 기록·통계·카탈로그를 버리고 구독 중인 화면이 다시 받게 한다 (풀이 저장 후 등). */
+/** 모든 내 기록·통계·태그 레벨·카탈로그를 버리고 구독 중인 화면이 다시 받게 한다 (풀이 저장 후 등). */
 export function invalidateMyRecords() {
   generation++;
   slots.clear();
@@ -233,6 +254,29 @@ export function useMyStats(): MyStatsView {
   if (loading) return { status: "loading", stats: null, reload: v.reload };
   if (!userId) return { status: "anonymous", stats: null, reload: v.reload };
   return { status: v.status, stats: v.data, reload: v.reload };
+}
+
+export interface MyTagLevelsView {
+  status: "loading" | "ready" | "error" | "anonymous";
+  levels: TagLevel[] | null;
+  bySlug: Record<string, TagLevel>;
+  reload(): void;
+}
+
+const EMPTY_BY_SLUG: Record<string, TagLevel> = {};
+
+/** 로그인 사용자의 태그별 레벨 (전체 태그). 비로그인이면 요청하지 않는다. */
+export function useMyTagLevels(): MyTagLevelsView {
+  const { loading, userId } = useUserId();
+  const v = useSlot(userId ? `tagLevels|${userId}` : null, fetchMyTagLevels);
+  const levels = v.data;
+  const bySlug = useMemo(
+    () => (levels ? Object.fromEntries(levels.map((l) => [l.slug, l])) : EMPTY_BY_SLUG),
+    [levels],
+  );
+  if (loading) return { status: "loading", levels: null, bySlug: EMPTY_BY_SLUG, reload: v.reload };
+  if (!userId) return { status: "anonymous", levels: null, bySlug: EMPTY_BY_SLUG, reload: v.reload };
+  return { status: v.status, levels, bySlug, reload: v.reload };
 }
 
 export interface Catalog {

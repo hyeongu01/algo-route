@@ -3,7 +3,7 @@
 - plan: tag-levels
 - integration-branch: feat/tag-levels
 - schemas: api.schema.d.ts @ 2026-12-08 (백엔드 develop 32168e8 — `MyStatsResponse.level` 포함, `/api/v1/users/me/tag-levels` 추가), cms.schema.d.ts @ 변경 없음
-- status: draft
+- status: merged
 
 ## 목표
 로그인 사용자의 `/recommend` "복습·약점 보강·새로운 개념" 추천이 클라이언트가 계산한 태그별 평균 온도 대신 서버의 태그별 숙련도(최근 풀이 가중, 시작 온도 반영)에 맞춰 문제를 고른다. 마이페이지(`/me`)에 "태그별 숙련도" 카드가 생겨 태그마다 내 레벨(온도 눈금)과 마지막으로 푼 날을 보여준다. 비로그인 동작은 그대로다.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useSyncExternalStore } from "react";
+import type { components } from "./api/api.schema";
 import type { Analysis, Lang } from "./solution";
 
 /** 사용자가 풀이 화면에서 남긴 시도 1건. 백엔드 전까지는 이 브라우저의 localStorage에만 저장된다. */
@@ -16,6 +17,8 @@ export interface SolveRecord {
   blocker?: string;
   /** 서버에 저장된 시도의 id (ULID). 로컬 기록은 없음 */
   id?: string;
+  /** 서버에 저장된 AI 분석 (없으면 null) */
+  aiAnalysis?: components["schemas"]["AnalysisResponse"] | null;
 }
 
 const KEY = "algo-route:records:v2"; // problemId -> 시도 목록

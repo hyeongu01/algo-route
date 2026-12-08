@@ -6,6 +6,8 @@
 // 분석 결과는 모듈 메모리(Map)에만 둔다 (localStorage 에 저장하지 않는다).
 import { useCallback, useEffect, useSyncExternalStore } from "react";
 import { api } from "./client";
+import { toProblem } from "./problems";
+import type { Problem } from "@/lib/types";
 import type { components } from "./api.schema";
 import { refreshSession, useSession } from "@/lib/auth/client";
 
@@ -13,10 +15,14 @@ type Schemas = components["schemas"];
 
 export type AiQuota = Schemas["AiQuotaResponse"];
 export type AiAnalysis = Schemas["AnalysisResponse"];
-export type AiRecommendation = Schemas["RecommendedProblemResponse"];
+export interface AiRecommendation {
+  problem: Problem;
+  reason: string;
+}
 export type AiFeature = "analysis" | "recommend";
 
 const QUOTA_EXCEEDED = "AI_QUOTA_EXCEEDED";
+const ATTEMPT_NOT_FOUND = "attempt_not_found";
 
 // ── 에러 ────────────────────────────────────────────────────────────
 
@@ -50,6 +56,7 @@ export function aiErrorMessage(feature: AiFeature, status: number, code?: string
     return resetAt ? `${base} · ${formatResetTime(resetAt)}에 다시 쓸 수 있어요` : base;
   }
   if (status === 401) return "다시 로그인해주세요";
+  if (status === 404 && code === ATTEMPT_NOT_FOUND) return "이 풀이를 찾을 수 없어요 (삭제되었거나 내 기록이 아니에요)";
   return `AI ${label}을 받지 못했어요. 잠시 후 다시 시도해주세요`;
 }
 
@@ -122,10 +129,10 @@ export async function requestAnalysis(recordId: string): Promise<AiAnalysis> {
 }
 
 /** 문제 추천 (하루 한도 1회 차감). 실패 시 AiError throw. */
-export async function requestRecommendations(): Promise<AiRecommendation[]> {
-  const body = await call("recommend", () => api.POST("/api/v1/ai/recommendations"));
+export async function requestRecommendations(count = 3): Promise<AiRecommendation[]> {
+  const body = await call("recommend", () => api.POST("/api/v1/ai/recommendations", { body: { count } }));
   invalidateAiQuota();
-  return body.data.recommendations;
+  return body.data.recommendations.map((r) => ({ problem: toProblem({ ...r.problem, my: null }), reason: r.reason }));
 }
 
 // ── 사용량 스토어 ───────────────────────────────────────────────────
@@ -242,7 +249,7 @@ export interface AiAnalysisView {
 }
 
 /** 한 시도의 AI 분석. 자동으로 요청하지 않는다 (`run()` 을 불러야 한다). */
-export function useAiAnalysis(recordId: string | undefined): AiAnalysisView {
+export function useAiAnalysis(recordId: string | undefined, initial?: AiAnalysis | null): AiAnalysisView {
   const session = useSession();
   const userId = session.status === "authenticated" ? session.user.id : null;
   const key = userId && recordId ? `${userId}|${recordId}` : null;
@@ -255,7 +262,7 @@ export function useAiAnalysis(recordId: string | undefined): AiAnalysisView {
   const run = useCallback(() => {
     if (!key || !recordId) return;
     const cur = analyses.get(key);
-    if (cur?.pending || cur?.analysis) return;
+    if (cur?.pending || cur?.analysis || initial) return;
     setAnalysis(key, { analysis: null, pending: true, error: null });
     requestAnalysis(recordId).then(
       (analysis) => setAnalysis(key, { analysis, pending: false, error: null }),
@@ -266,7 +273,7 @@ export function useAiAnalysis(recordId: string | undefined): AiAnalysisView {
           error: e instanceof AiError ? e : new AiError(aiErrorMessage("analysis", 0), 0),
         }),
     );
-  }, [key, recordId]);
+  }, [key, recordId, initial]);
 
-  return { analysis: entry.analysis, pending: entry.pending, error: entry.error, run };
+  return { analysis: entry.analysis ?? initial ?? null, pending: entry.pending, error: entry.error, run };
 }

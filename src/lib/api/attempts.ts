@@ -37,6 +37,7 @@ export function toSolveRecord(a: AttemptResponse, problem: Problem): SolveRecord
         : null,
     blocker: a.blocker ?? undefined,
     id: a.id,
+    aiAnalysis: a.aiAnalysis ?? null,
   };
 }
 

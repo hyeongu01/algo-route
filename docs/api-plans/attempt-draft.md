@@ -50,7 +50,7 @@
 ## 작업 목록
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
-| T0 | 기반: 상태 타입, 진행 중 시도 API·로컬 스토어, 목록 상태 | 1 | - | - | feat/attempt-draft-t0-foundation | todo |
+| T0 | 기반: 상태 타입, 진행 중 시도 API·로컬 스토어, 목록 상태 | 1 | - | - | feat/attempt-draft-t0-foundation | done |
 | T1 | 풀이 화면: 시작·자동 저장·이어서 풀기·완료·버리기 | 2 | T0 | - | feat/attempt-draft-t1-workspace | todo |
 | T2 | 내 풀이·마이페이지·풀이 내역에 시도중 표시 | 2 | T0 | - | feat/attempt-draft-t2-my | todo |
 

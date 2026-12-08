@@ -1,7 +1,7 @@
 export type Platform = "leetcode" | "programmers";
 import type { Temperature } from "./temperature";
 
-export type Status = "solved" | "failed" | "unsolved";
+export type Status = "solved" | "in_progress" | "failed" | "unsolved";
 
 export interface Problem {
   id: string;

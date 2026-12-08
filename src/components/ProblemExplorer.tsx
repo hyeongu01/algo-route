@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useRecords } from "@/lib/records";
+import { useLocalDrafts, useRecords } from "@/lib/records";
 import { problemHref } from "@/lib/slug";
 import { useEffect, useMemo, useState } from "react";
 import { Card, PlatformBadge, TempBadge } from "@/components/ui";
@@ -12,6 +12,7 @@ import type { Platform, Problem, Status } from "@/lib/types";
 
 const STATUS: Record<Status, { label: string; chip: string }> = {
   solved: { label: "푼 문제", chip: "bg-emerald-100 text-emerald-700" },
+  in_progress: { label: "시도중", chip: "bg-amber-100 text-amber-700" },
   failed: { label: "못 푼 문제", chip: "bg-rose-100 text-rose-700" },
   unsolved: { label: "안 푼 문제", chip: "bg-gray-100 text-gray-600" },
 };
@@ -60,7 +61,7 @@ interface ListState {
   error: boolean;
 }
 
-const STATUSES: Status[] = ["solved", "failed", "unsolved"];
+const STATUSES: Status[] = ["solved", "in_progress", "failed", "unsolved"];
 
 /** 상태를 뺀 서버 조건 (플랫폼·온도·검색). 상태별 개수 요청에도 쓴다. */
 function baseQuery(platform: Platform | "all", band: BandFilter, q: string): ProblemListQuery {
@@ -92,7 +93,7 @@ async function fetchStatusCounts(base: ProblemListQuery): Promise<Record<Status,
   const totals = await Promise.all(
     STATUSES.map((status) => fetchProblemPage({ ...base, status, page: 1, size: 1 }).then((r) => r.pagination.total)),
   );
-  return { solved: totals[0], failed: totals[1], unsolved: totals[2] };
+  return { solved: totals[0], in_progress: totals[1], failed: totals[2], unsolved: totals[3] };
 }
 
 function appendUnique(cur: Problem[], next: Problem[]): Problem[] {
@@ -102,6 +103,7 @@ function appendUnique(cur: Problem[], next: Problem[]): Problem[] {
 
 export default function ProblemExplorer() {
   const records = useRecords();
+  const drafts = useLocalDrafts();
   const session = useSession();
   const authed = session.status === "authenticated";
   const [platform, setPlatform] = useState<Platform | "all">("all");
@@ -186,16 +188,21 @@ export default function ProblemExplorer() {
   };
 
   // 로그인: 서버 my 상태 그대로 + 서버에서 상태 필터.
-  // 비로그인: 이 브라우저에서 푼/포기한 기록이 있으면 상태에 반영하고 클라이언트에서 거른다.
+  // 비로그인: 이 브라우저에서 푼/포기한 기록·진행 중 시도가 있으면 상태에 반영하고 클라이언트에서 거른다.
+  // (품 > 시도중 > 못 품: 이미 푼 문제는 다시 풀고 있어도 품)
   const mergeLocal = session.status === "anonymous";
   const problems = useMemo(
     () =>
       loading
         ? []
         : mergeLocal
-          ? list.items.map((p) => (records[p.id] ? { ...p, status: records[p.id].status } : p))
+          ? list.items.map((p) => {
+              const r = records[p.id];
+              if (drafts[p.id] && r?.status !== "solved") return { ...p, status: "in_progress" as const };
+              return r ? { ...p, status: r.status } : p;
+            })
           : list.items,
-    [loading, list.items, records, mergeLocal],
+    [loading, list.items, records, drafts, mergeLocal],
   );
   const clientFilter = status !== "all" && !serverStatus;
   const rows = useMemo(
@@ -206,7 +213,7 @@ export default function ProblemExplorer() {
   const total = list.pagination && !loading ? list.pagination.total : null;
   // "전체" pill: 상태별 개수가 있으면 그 합, 없으면 (상태 필터를 서버에 안 보냈을 때만) 목록의 total
   const allTotal = statusCounts
-    ? statusCounts.solved + statusCounts.failed + statusCounts.unsolved
+    ? statusCounts.solved + statusCounts.in_progress + statusCounts.failed + statusCounts.unsolved
     : serverStatus
       ? null
       : total;
@@ -246,9 +253,10 @@ export default function ProblemExplorer() {
             onChange={setStatus}
             options={[
               { v: "all", label: allTotal !== null ? `전체 ${allTotal}` : "전체" },
-              { v: "solved", label: countLabel("푼", "solved") },
-              { v: "failed", label: countLabel("못 푼", "failed") },
-              { v: "unsolved", label: countLabel("안 푼", "unsolved") },
+              { v: "unsolved", label: countLabel("시도 안 함", "unsolved") },
+              { v: "in_progress", label: countLabel("시도중", "in_progress") },
+              { v: "solved", label: countLabel("품", "solved") },
+              { v: "failed", label: countLabel("못 품", "failed") },
             ]}
           />
         </FilterSection>

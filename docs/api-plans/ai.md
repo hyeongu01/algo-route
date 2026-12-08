@@ -43,7 +43,7 @@
 |---|---|---|---|---|---|---|
 | T0 | 기반: 스키마 반영, AI API 모듈, 시도 id | 1 | - | - | feat/ai-t0-foundation | done |
 | T1 | AI 풀이 분석 패널 | 2 | T0 | - | feat/ai-t1-analysis | done |
-| T2 | AI 추천 섹션 | 3 | T0, T4 | BR-1 | feat/ai-t2-recommend | todo |
+| T2 | AI 추천 섹션 | 4 | T0, T4 | BR-1 | feat/ai-t2-recommend | todo |
 | T3 | 목업 잔재 정리 (`analysis.ts`, `src/data`) | 2 | T0 | - | feat/ai-t3-cleanup | done |
 | T4 | 백엔드 BR-1·BR-2 반영: 스키마, `ai.ts`, 저장된 분석 시드 | 3 | T1 | BR-1, BR-2 | feat/ai-t4-ai-v2 | todo |
 

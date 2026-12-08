@@ -35,16 +35,17 @@
 ## 백엔드 요청
 | ID | 요약 | 막히는 작업 | 이슈 |
 |---|---|---|---|
-| BR-1 | AI 추천 응답에 문제 식별자·요약이 없음 (제목·이유뿐) | T2 | algo-route-be 세션에 전달 (2026-12-08), 이슈 대기 |
-| BR-2 | AI 분석 결과가 저장되지 않아 다시 볼 때마다 한도 차감, 소유권·404 미정의 | - (T1 은 메모리 캐시로 진행) | algo-route-be 세션에 전달 (2026-12-08), 이슈 대기 |
+| BR-1 | AI 추천 응답에 문제 식별자·요약이 없음 (제목·이유뿐) | T2 | 백엔드 로컬 develop 에 반영됨 (2026-12-08, 미커밋·이슈 없음). 스키마 재생성 대기 |
+| BR-2 | AI 분석 결과가 저장되지 않아 다시 볼 때마다 한도 차감, 소유권·404 미정의 | T4 | 백엔드 로컬 develop 에 반영됨 (2026-12-08, 미커밋·이슈 없음). 스키마 재생성 대기 |
 
 ## 작업 목록
 | ID | 제목 | wave | depends | blocked-by | branch | status |
 |---|---|---|---|---|---|---|
 | T0 | 기반: 스키마 반영, AI API 모듈, 시도 id | 1 | - | - | feat/ai-t0-foundation | done |
-| T1 | AI 풀이 분석 패널 | 2 | T0 | - | feat/ai-t1-analysis | todo |
-| T2 | AI 추천 섹션 | 2 | T0 | BR-1 | feat/ai-t2-recommend | blocked |
-| T3 | 목업 잔재 정리 (`analysis.ts`, `src/data`) | 2 | T0 | - | feat/ai-t3-cleanup | todo |
+| T1 | AI 풀이 분석 패널 | 2 | T0 | - | feat/ai-t1-analysis | done |
+| T2 | AI 추천 섹션 | 3 | T0, T4 | BR-1 | feat/ai-t2-recommend | todo |
+| T3 | 목업 잔재 정리 (`analysis.ts`, `src/data`) | 2 | T0 | - | feat/ai-t3-cleanup | done |
+| T4 | 백엔드 BR-1·BR-2 반영: 스키마, `ai.ts`, 저장된 분석 시드 | 3 | T1 | BR-1, BR-2 | feat/ai-t4-ai-v2 | todo |
 
 ### T0 — 기반: 스키마 반영, AI API 모듈, 시도 id
 - owns:
@@ -96,7 +97,7 @@
 - done-when: `npx tsc --noEmit`·`npm run lint`·`npm run build` 통과; `grep -rn "추후 AI 분석으로 교체" src` 결과 없음; `grep -rn "api.POST(\"/api/v1/ai" src/components` 결과 없음; 백엔드 실행 중 로그인 상태로 문제를 풀어 완료하면 "AI 분석 받기" 가 보이고 누르면 더미 응답(`(더미) … 분석 결과`)이 표시되며 남은 횟수가 1 줄어듦 (보고에 확인 결과, 백엔드 미실행이면 생략 사유 명시).
 
 ### T2 — AI 추천 섹션
-- blocked-by: BR-1. 백엔드가 BR-1 형태(아래 백엔드 요청 문서)로 응답을 바꾸고 스키마를 재생성한 뒤에 시작한다. 그때 `RecommendedProblemResponse` 의 실제 필드에 맞춰 이 절의 steps 를 갱신한다.
+- blocked-by: BR-1 (백엔드 반영됨). T4 의 `requestRecommendations(count): Promise<{ problem: Problem; reason: string }[]>` 를 쓴다. 결과가 `[]` 이면 "지금 추천할 문제가 없어요 (선호 플랫폼의 안 푼 문제가 없어요)".
 - owns:
   - `src/components/AiRecommendSection.tsx` (new)
   - `src/components/RecommendClient.tsx`
@@ -126,3 +127,20 @@
   3. `grep -rn "@/lib/analysis\|@/data/\|from \"\./analysis\"" src` 가 비었는지 확인 후 `src/lib/analysis.ts`, `src/data/` 전체 삭제.
   4. `types.ts`: 삭제 후 어디서도 쓰지 않는 타입(예: `RankUser`, `TemperatureFeedback`, `Recommendation` 은 `recommend.ts` 가 쓰므로 유지)을 `grep` 으로 확인해 안 쓰는 것만 지운다.
 - done-when: `src/data` 디렉터리 없음, `src/lib/analysis.ts` 없음, tsc·lint·build 통과, `/ranking` 점수 안내 문구가 이전과 같음.
+
+### T4 — 백엔드 BR-1·BR-2 반영: 스키마, `ai.ts`, 저장된 분석 시드
+백엔드 변경 (algo-route-be 세션 보고, 2026-12-08):
+- BR-1: `POST /ai/recommendations` body (선택) `{ count?: 1~6, 기본 3 }`. 응답 `{ recommendations: { problem: ProblemSummaryResponse, reason }[] }`, `ProblemSummaryResponse` = `ProblemListItemResponse` 에서 `my` 를 뺀 것 `{ id, platform, externalId, title, url, temperature, tags: TagResponse[] }`. 플랫폼은 서버가 `preferences.platforms` 로 거른다. 추천할 게 없으면 `[]` 이고 한도를 쓰지 않는다. 400 (count 범위).
+- BR-2: `AnalysisResponse` 에 `createdAt: DateResponse`. 시도당 1회 저장, 같은 recordId 재요청은 차감 없이 저장된 결과로 200. 404 `attempt_not_found` (없거나 내 시도가 아님, 차감 없음). `AttemptResponse.aiAnalysis: AnalysisResponse | null` (문제 상세 `my.attempts[]`, my-records `record.lastAttempt` 둘 다. 생성 응답은 항상 null).
+- owns: `src/lib/api/api.schema.d.ts`, `src/lib/api/cms.schema.d.ts`, `src/lib/api/ai.ts`, `src/lib/api/attempts.ts`, `src/lib/records.ts`, `src/components/AiAnalysisPanel.tsx`
+- reads: `src/lib/api/problems.ts` (`toProblem`), `src/lib/types.ts`
+- steps:
+  1. 스키마는 오케스트레이터가 재생성해 feat/ai 에 커밋해 둔다 (워커는 grep 확인만: `aiAnalysis`, `ProblemSummaryResponse`, `attempt_not_found`).
+  2. `records.ts`: `SolveRecord` 에 `aiAnalysis?: AiAnalysis | null` (타입은 `ai.ts` 가 아니라 스키마에서 직접 가져와 순환 import 를 피한다).
+  3. `attempts.ts` `toSolveRecord`: `aiAnalysis: a.aiAnalysis ?? null`.
+  4. `ai.ts`:
+     - `useAiAnalysis(recordId, initial?: AiAnalysis | null)`: 캐시에 결과가 없고 `initial` 이 있으면 그것을 결과로 쓴다 (요청 없음).
+     - 404 `attempt_not_found` → "이 풀이를 찾을 수 없어요 (삭제되었거나 내 기록이 아니에요)". 재시도 버튼은 숨겨지도록 `AiError.code` 를 그대로 둔다.
+     - `export interface AiRecommendation { problem: Problem; reason: string }` 로 바꾸고 `requestRecommendations(count = 3): Promise<AiRecommendation[]>` 가 `toProblem(item.problem)` 으로 변환 (`toProblem` 이 `my` 없는 입력을 받도록 시그니처가 안 맞으면 `problems.ts` 를 고치지 말고 `ai.ts` 안에서 `{ ...item.problem, my: null }` 로 맞춘다).
+  5. `AiAnalysisPanel`: `useAiAnalysis(record.id, record.aiAnalysis)`. 분석 결과 아래 작은 글씨로 분석 시각 (`toDate(createdAt)` KST). 이미 분석된 풀이는 버튼·남은 횟수를 표시하지 않는다. `error.code === "attempt_not_found"` 이면 재시도 버튼 숨김.
+- done-when: tsc·lint·build 통과; `grep -n "aiAnalysis" src/lib/api/attempts.ts` 매치; 이미 분석된 시도를 열면 POST 없이 결과가 보임 (코드상 `run` 호출 경로가 버튼 클릭뿐인지 확인).
